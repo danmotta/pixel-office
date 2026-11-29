@@ -1,6 +1,6 @@
 {
   "name": "pixel-office-plugin",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "type": "module",
   "private": true,
   "description": "Pixel Office MCP App, lifecycle hooks, HTTP/SSE bridge, and Chrome extension for Antigravity and Gemini Web.",

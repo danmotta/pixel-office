@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>Pixel Office v4 · Antigravity, Gemini Web &amp; Vida Social</title>
+    <title>Pixel Office v4.1 · Antigravity, Claude Code, Gemini Web &amp; Vida Social</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -154,6 +154,12 @@
             <span>Sonhar</span>
           </button>
 
+          <button type="button" id="btn-pomodoro" class="pill-btn pill-btn-pomo" aria-pressed="false" title="Timer Pomodoro: ⏱️ Foco 25m → ☕ Pausa 5m → Desligado">
+            <span id="pomo-label">⏱️ Foco</span>
+          </button>
+
+          <button type="button" id="btn-standup" class="pill-btn" title="Reunir avatares para Daily Standup">📣 Daily</button>
+
           <button type="button" id="btn-tools" class="pill-btn" title="Consumo, Modelos, GitHub/Repos, Kanban e Replay 24h">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="20" x2="18" y2="10" />
@@ -178,7 +184,11 @@
             <kbd class="kbd-inline">Ctrl+K</kbd>
           </button>
 
-          <button type="button" id="btn-settings" class="icon-btn" title="Limites reais, Tema, Vida Social, Mascote, Notificações e Som">
+          <button type="button" id="btn-sound" class="icon-btn" title="Perfil de som 8-bit: 🔔 Discreto (clique para alternar 🔔 Discreto / 🔊 Completo / 🔇 Mudo)">
+            <span id="hud-sound-icon" aria-hidden="true">🔔</span>
+          </button>
+
+          <button type="button" id="btn-settings" class="icon-btn" title="Limites reais, Tema, Vida Social, Mascote, LAN, Webhook, Obsidian e Som">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
               <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
@@ -197,14 +207,15 @@
         </div>
       </header>
 
-      <!-- Faixa de Alerta / Replay Flutuante -->
+      <!-- Faixa de Alerta / Replay Flutuante Compacta (1 linha) -->
       <div class="top-notices">
-        <div id="alert-banner" class="notice-pill notice-warn" hidden>
-          <span id="alert-banner-text"></span>
-          <button type="button" id="btn-dismiss-alert" class="icon-btn-sm" aria-label="Dispensar alerta">×</button>
+        <div id="alert-banner" class="notice-pill notice-warn budget-alert-banner" hidden>
+          <span class="notice-icon" aria-hidden="true">⚠️</span>
+          <span id="alert-banner-text" class="notice-text"></span>
+          <button type="button" id="btn-dismiss-alert" class="icon-btn-sm notice-dismiss" aria-label="Dispensar alerta" title="Dispensar alerta">×</button>
         </div>
         <div id="replay-banner" class="notice-pill notice-replay" hidden>
-          <span id="replay-banner-text">Modo Replay (24h)</span>
+          <span id="replay-banner-text" class="notice-text">Modo Replay (24h)</span>
           <button type="button" id="btn-banner-replay-live" class="mini-pill-btn">Voltar ao Ao Vivo</button>
         </div>
       </div>
@@ -217,9 +228,10 @@
             <span id="sidebar-summary" class="muted-micro">Ao vivo</span>
           </div>
           <div class="platform-pills" role="group" aria-label="Filtrar plataforma">
-            <button type="button" class="mini-seg is-active" data-filter="all">Todos</button>
-            <button type="button" class="mini-seg" data-filter="antigravity">AG</button>
-            <button type="button" class="mini-seg" data-filter="gemini-web">Gem</button>
+            <button type="button" class="mini-seg seg-btn is-active" data-filter="all">Todos</button>
+            <button type="button" class="mini-seg seg-btn" data-filter="antigravity">AG</button>
+            <button type="button" class="mini-seg seg-btn" data-filter="claude-code" title="Claude Code">CC</button>
+            <button type="button" class="mini-seg seg-btn" data-filter="gemini-web">Gem</button>
           </div>
         </div>
 
@@ -318,6 +330,13 @@
             <div class="now-row">
               <span id="drawer-now-tool">-</span>
               <span id="drawer-now-age" class="muted-micro"></span>
+            </div>
+            <div id="drawer-floorplan-block" class="floorplan-block" hidden>
+              <div class="section-head-row">
+                <span class="muted-micro">Arquivos tocados (Floorplan)</span>
+                <span id="drawer-floorplan-count" class="muted-micro">0</span>
+              </div>
+              <div id="drawer-floorplan-list" class="floorplan-chips"></div>
             </div>
             <details id="drawer-tech-details" class="compact-details">
               <summary>Tokens e ferramentas recentes</summary>
@@ -459,6 +478,15 @@
         <ul id="activity-feed" class="activity-feed scroller"></ul>
       </section>
 
+      <!-- Barra Flutuante Touch do Modo /mini (PhonyBox) -->
+      <nav id="mini-control-bar" class="mini-control-bar" hidden aria-label="Controles rápidos Modo Mini">
+        <button type="button" id="btn-mini-standup" class="mini-bar-btn" title="Iniciar Daily Standup">📣 Daily</button>
+        <button type="button" id="btn-mini-pomodoro" class="mini-bar-btn" title="Ciclar Pomodoro">⏱️ Pomodoro</button>
+        <button type="button" id="btn-mini-dream" class="mini-bar-btn" title="Reconsolidar memórias (Sonhar)">✨ Sonhar</button>
+        <button type="button" id="btn-mini-sound" class="mini-bar-btn" title="Alternar perfil de som">🔔 Som</button>
+        <button type="button" id="btn-mini-full" class="mini-bar-btn mini-bar-btn-accent" title="Abrir painel completo">⛶ Completo</button>
+      </nav>
+
       <!-- Toast de Atenção no Canto Inferior Direito -->
       <div id="attention-toast" class="attention-toast" hidden role="status" aria-live="polite">
         <div class="toast-body">
@@ -572,6 +600,7 @@
                 </div>
                 <input id="replay-slider" type="range" min="0" max="0" value="0" aria-label="Posição na linha do tempo" />
                 <p id="replay-status" class="helper-note">Carregando histórico das últimas 24h…</p>
+                <div id="replay-markers" class="replay-markers" aria-label="Marcos do Replay (AgentPlay)"></div>
               </div>
               <ul id="replay-events-list" class="replay-list"></ul>
             </div>
@@ -668,21 +697,55 @@
             <span>Mostrar avisos de limite no topo (quando passar de 80%)</span>
           </label>
 
-          <div class="toggle-buttons-row">
-            <button type="button" id="btn-notif" class="pill-btn" aria-pressed="false">Notificações Windows: Off</button>
-            <button type="button" id="btn-sound" class="pill-btn" aria-pressed="false">Sons 8-bit: Off</button>
+          <div class="detail-grid">
+            <label class="field-col">
+              <span>Perfil de som 8-bit (Earshot)</span>
+              <select id="cfg-sound-profile">
+                <option value="subtle">🔔 Discreto (Alertas, Moedas, Nível &amp; Pomodoro)</option>
+                <option value="full">🔊 Completo (Discreto + Teclado, Café &amp; Ping-Pong)</option>
+                <option value="mute">🔇 Silencioso (Mute)</option>
+              </select>
+            </label>
+            <label class="field-col">
+              <span>Mascote do escritório (Antigravity Pet)</span>
+              <select id="cfg-pet-type">
+                <option value="cyberfox">CyberFox (Raposa)</option>
+                <option value="cat">Gatinho Pixel</option>
+                <option value="dragon">Dragãozinho</option>
+                <option value="robot">Robô Assistente</option>
+                <option value="none">Desativado</option>
+              </select>
+            </label>
           </div>
 
-          <label class="field-col">
-            <span>Mascote do escritório (Antigravity Pet)</span>
-            <select id="cfg-pet-type">
-              <option value="cyberfox">CyberFox (Raposa)</option>
-              <option value="cat">Gatinho Pixel</option>
-              <option value="dragon">Dragãozinho</option>
-              <option value="robot">Robô Assistente</option>
-              <option value="none">Desativado</option>
-            </select>
-          </label>
+          <div class="toggle-buttons-row">
+            <button type="button" id="btn-notif" class="pill-btn" aria-pressed="false">Notificações Windows: Off</button>
+          </div>
+
+          <div class="detail-block">
+            <h3>Acesso Remoto LAN (/mini), Push Webhook &amp; Obsidian</h3>
+            <div class="detail-grid">
+              <label class="toggle-row">
+                <input id="cfg-lan-enabled" type="checkbox" />
+                <span>Permitir acesso na rede local (LAN + PIN)</span>
+              </label>
+              <label class="field-col">
+                <span>PIN de 4 dígitos (LAN)</span>
+                <input id="cfg-lan-pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4748" />
+              </label>
+            </div>
+            <p id="cfg-lan-url-preview" class="helper-note" style="margin-top: 6px;">URL LAN (/mini): desativado (apenas 127.0.0.1)</p>
+            <div class="detail-grid" style="margin-top: 8px;">
+              <label class="field-col">
+                <span>Push Webhook URL (ntfy.sh / Discord / JSON)</span>
+                <input id="cfg-push-webhook" type="url" placeholder="https://ntfy.sh/meu-pixel-office" autocomplete="off" />
+              </label>
+              <label class="field-col">
+                <span>Caminho do Cofre Obsidian (Vault local)</span>
+                <input id="cfg-obsidian-vault" type="text" placeholder="Ex: C:\Users\voce\Documents\ObsidianVault" autocomplete="off" />
+              </label>
+            </div>
+          </div>
 
           <div class="detail-block">
             <h3>Perfis rápidos de consumo (tokens)</h3>
@@ -757,6 +820,13 @@
           <div id="repo-commit-block" class="detail-block">
             <h3>Último commit</h3>
             <p id="repo-dlg-commit" class="mono-box">-</p>
+          </div>
+          <div id="repo-difftour-block" class="detail-block">
+            <div class="section-head-row" style="margin-bottom: 6px;">
+              <h3 style="margin: 0;">Difftour (Arquivos modificados &amp; Diff)</h3>
+              <span id="repo-dlg-diff-meta" class="muted-micro"></span>
+            </div>
+            <pre id="repo-dlg-difftour" class="mono-box difftour-box">Carregando status e diff…</pre>
           </div>
           <div id="repo-github-block" class="detail-block" hidden>
             <h3>GitHub</h3>

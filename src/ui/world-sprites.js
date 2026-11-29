@@ -155,7 +155,9 @@ export function getAvatarAppearance(agent) {
     shirt:
       agent?.source === 'gemini-web'
         ? ['#7c3aed', '#6366f1', '#9333ea', '#4f46e5'][(h >>> 9) % 4]
-        : SHIRT_COLORS[(h >>> 9) % SHIRT_COLORS.length],
+        : agent?.source === 'claude-code'
+          ? ['#ea580c', '#d97706', '#f97316', '#c2410c'][(h >>> 9) % 4]
+          : SHIRT_COLORS[(h >>> 9) % SHIRT_COLORS.length],
     pants: PANTS_COLORS[(h >>> 12) % PANTS_COLORS.length],
     glasses: ((h >>> 14) & 3) === 0,
     headset: agent?.source === 'antigravity' && ((h >>> 16) & 2) === 0,
@@ -466,9 +468,25 @@ export function drawAvatarPortrait(canvas, agent, christmas = false) {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = false;
-  const bg = agent?.source === 'gemini-web' ? '#24144a' : '#12151f';
+  const bg =
+    agent?.source === 'gemini-web'
+      ? '#24144a'
+      : agent?.source === 'claude-code'
+        ? '#2a160c'
+        : '#12151f';
   px(ctx, 0, 0, w, h, bg);
-  px(ctx, 0, 0, w, 2, agent?.source === 'gemini-web' ? '#7c3aed' : '#5e6ad2');
+  px(
+    ctx,
+    0,
+    0,
+    w,
+    2,
+    agent?.source === 'gemini-web'
+      ? '#7c3aed'
+      : agent?.source === 'claude-code'
+        ? '#fb923c'
+        : '#5e6ad2'
+  );
   if (
     topdownReady &&
     topdownImg &&
@@ -649,10 +667,6 @@ export function drawTree(ctx, x, y, isPine = false) {
   }
 }
 
-export function drawPineTree(ctx, x, y) {
-  drawTree(ctx, x, y, true);
-}
-
 export function drawBush(ctx, x, y) {
   softShadow(ctx, x, y + 3, 10, 3, 0.22);
   outlinedBox(ctx, x - 9, y - 5, 18, 8, '#15803d', '#092414');
@@ -759,16 +773,16 @@ export function drawSofa(ctx, x, y, w = 68, h = 22, color = '#3b82f6') {
 }
 
 export function drawBookcase(ctx, x, y) {
-  px(ctx, x + 4, y + 32, 34, 4, 'rgba(0,0,0,0.24)');
-  if (drawTopDownSprite(ctx, 'bookshelf', x + 4, y - 12, 32, 48)) return;
-  if (drawAtlasSprite(ctx, 'bookcase', x, y - 4, 44, 36)) return;
-  outlinedBox(ctx, x, y, 42, 28, '#6d3917', '#291507');
-  px(ctx, x + 2, y + 3, 38, 10, '#3b1e0a');
-  px(ctx, x + 2, y + 15, 38, 10, '#3b1e0a');
+  px(ctx, x + 3, y + 45, 34, 4, 'rgba(0,0,0,0.24)');
+  if (drawTopDownSprite(ctx, 'bookshelf', x + 4, y, 32, 48)) return;
+  if (drawAtlasSprite(ctx, 'bookcase', x, y + 8, 40, 36)) return;
+  outlinedBox(ctx, x, y + 12, 40, 32, '#6d3917', '#291507');
+  px(ctx, x + 2, y + 15, 36, 11, '#3b1e0a');
+  px(ctx, x + 2, y + 29, 36, 11, '#3b1e0a');
   const colors = ['#ef4444', '#38bdf8', '#facc15', '#4ade80', '#c084fc', '#fb923c'];
   colors.forEach((c, idx) => {
-    px(ctx, x + 4 + idx * 6, y + 5, 4, 8, c);
-    px(ctx, x + 4 + ((idx + 2) % 6) * 6, y + 17, 4, 8, c);
+    px(ctx, x + 4 + idx * 5.5, y + 17, 4, 8, c);
+    px(ctx, x + 4 + ((idx + 2) % 6) * 5.5, y + 31, 4, 8, c);
   });
 }
 
@@ -896,22 +910,22 @@ export function drawLoungeTV(ctx, x, y, tick, show = 'futebol', active = true) {
 }
 
 export function drawArcadeCabinet(ctx, x, y, tick, color = '#4c1d95', spriteKey = null) {
-  px(ctx, x + 1, y + 32, 20, 4, 'rgba(0,0,0,0.24)');
+  px(ctx, x + 1, y + 34, 20, 4, 'rgba(0,0,0,0.24)');
   const key =
     spriteKey === 'arcade_pinball' || color === '#7c3aed' || color === '#9d174d'
       ? 'arcadePink'
       : 'arcadePurple';
-  if (drawAtlasSprite(ctx, key, x, y - 2, 22, 36)) {
-    px(ctx, x + 6 + (tick % 6), y + 12, 3, 3, tick % 2 === 0 ? '#00d992' : '#facc15');
+  if (drawAtlasSprite(ctx, key, x, y, 22, 36)) {
+    px(ctx, x + 6 + (tick % 6), y + 13, 3, 3, tick % 2 === 0 ? '#00d992' : '#facc15');
     return;
   }
-  outlinedBox(ctx, x, y, 20, 30, color, '#0f0720');
-  px(ctx, x + 2, y + 2, 16, 4, '#f43f5e');
-  px(ctx, x + 3, y + 8, 14, 10, '#090d16');
-  px(ctx, x + 5 + (tick % 6), y + 12, 3, 3, '#00d992');
-  px(ctx, x + 2, y + 20, 16, 4, '#334155');
-  px(ctx, x + 5, y + 21, 3, 2, '#facc15');
-  px(ctx, x + 12, y + 21, 3, 2, '#38bdf8');
+  outlinedBox(ctx, x, y + 2, 20, 32, color, '#0f0720');
+  px(ctx, x + 2, y + 4, 16, 4, '#f43f5e');
+  px(ctx, x + 3, y + 10, 14, 10, '#090d16');
+  px(ctx, x + 5 + (tick % 6), y + 14, 3, 3, '#00d992');
+  px(ctx, x + 2, y + 22, 16, 4, '#334155');
+  px(ctx, x + 5, y + 23, 3, 2, '#facc15');
+  px(ctx, x + 12, y + 23, 3, 2, '#38bdf8');
 }
 
 export function drawPetSprite(ctx, cx, cy, petType, mood, tick, dir = 1, scale = 1) {

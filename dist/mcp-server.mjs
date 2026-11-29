@@ -17052,6 +17052,7 @@ import path4 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/store.mjs
+import { execFileSync as execFileSync2 } from "node:child_process";
 import fs3 from "node:fs";
 import os3 from "node:os";
 import path3 from "node:path";
@@ -17064,7 +17065,16 @@ import path from "node:path";
 var DATA_DIR = process.env.PIXEL_OFFICE_DATA_DIR || path.join(os.homedir(), ".gemini", "antigravity", "pixel-office-data");
 var VALID_PETS = /* @__PURE__ */ new Set(["cyberfox", "cat", "dragon", "robot", "none"]);
 var VALID_THEMES = /* @__PURE__ */ new Set(["auto", "day", "night", "cyber", "christmas"]);
-var VALID_ROOM_KINDS = /* @__PURE__ */ new Set(["dev", "warroom", "research", "lounge", "rest", "gemini"]);
+var VALID_SOUND_PROFILES = /* @__PURE__ */ new Set(["mute", "subtle", "full"]);
+var VALID_ROOM_KINDS = /* @__PURE__ */ new Set([
+  "dev",
+  "warroom",
+  "research",
+  "lounge",
+  "rest",
+  "gemini",
+  "claude-code"
+]);
 var VALID_KANBAN_STATUS = /* @__PURE__ */ new Set(["todo", "doing", "done"]);
 var VALID_HAIR_STYLES = /* @__PURE__ */ new Set([
   "spiky",
@@ -17087,8 +17097,13 @@ function createDefaultPrefs() {
   return {
     petType: "cyberfox",
     officeTheme: "auto",
+    soundProfile: "subtle",
     socialEnabled: true,
     budgetAlertsEnabled: true,
+    lanEnabled: false,
+    lanPin: "4748",
+    pushWebhookUrl: "",
+    obsidianVaultPath: "",
     customRooms: [],
     roomOverrides: {},
     avatarOverrides: {},
@@ -17096,6 +17111,23 @@ function createDefaultPrefs() {
     kanban: [],
     extraRepoPaths: []
   };
+}
+function sanitizePin(val, fallback = "4748") {
+  if (val === void 0 || val === null) return fallback;
+  const digits = String(val).replace(/\D+/g, "");
+  return digits.length >= 4 ? digits.slice(0, 4) : fallback;
+}
+function sanitizeWebhookUrl(val) {
+  if (typeof val !== "string") return "";
+  const trimmed = val.trim();
+  if (!trimmed) return "";
+  return /^https?:\/\/\S+$/i.test(trimmed) ? trimmed.slice(0, 320) : "";
+}
+function sanitizeVaultPath(val) {
+  if (typeof val !== "string") return "";
+  const trimmed = val.trim();
+  if (!trimmed) return "";
+  return path.normalize(trimmed).slice(0, 320);
 }
 function clampInt(val, min, max, fallback) {
   const n = Number(val);
@@ -17130,9 +17162,18 @@ var PrefsStore = class {
     if (!raw || typeof raw !== "object") return base;
     if (VALID_PETS.has(raw.petType)) base.petType = raw.petType;
     if (VALID_THEMES.has(raw.officeTheme)) base.officeTheme = raw.officeTheme;
+    if (VALID_SOUND_PROFILES.has(raw.soundProfile)) base.soundProfile = raw.soundProfile;
     if (typeof raw.socialEnabled === "boolean") base.socialEnabled = raw.socialEnabled;
     if (typeof raw.budgetAlertsEnabled === "boolean") {
       base.budgetAlertsEnabled = raw.budgetAlertsEnabled;
+    }
+    if (typeof raw.lanEnabled === "boolean") base.lanEnabled = raw.lanEnabled;
+    if (raw.lanPin !== void 0) base.lanPin = sanitizePin(raw.lanPin, base.lanPin);
+    if (typeof raw.pushWebhookUrl === "string") {
+      base.pushWebhookUrl = sanitizeWebhookUrl(raw.pushWebhookUrl);
+    }
+    if (typeof raw.obsidianVaultPath === "string") {
+      base.obsidianVaultPath = sanitizeVaultPath(raw.obsidianVaultPath);
     }
     if (Array.isArray(raw.customRooms)) {
       base.customRooms = raw.customRooms.filter((r) => r && typeof r.id === "string" && typeof r.name === "string").map((r) => ({
@@ -17253,11 +17294,26 @@ var PrefsStore = class {
     if (VALID_THEMES.has(patch.officeTheme)) {
       this.prefs.officeTheme = patch.officeTheme;
     }
+    if (VALID_SOUND_PROFILES.has(patch.soundProfile)) {
+      this.prefs.soundProfile = patch.soundProfile;
+    }
     if (typeof patch.socialEnabled === "boolean") {
       this.prefs.socialEnabled = patch.socialEnabled;
     }
     if (typeof patch.budgetAlertsEnabled === "boolean") {
       this.prefs.budgetAlertsEnabled = patch.budgetAlertsEnabled;
+    }
+    if (typeof patch.lanEnabled === "boolean") {
+      this.prefs.lanEnabled = patch.lanEnabled;
+    }
+    if (patch.lanPin !== void 0) {
+      this.prefs.lanPin = sanitizePin(patch.lanPin, this.prefs.lanPin);
+    }
+    if (typeof patch.pushWebhookUrl === "string") {
+      this.prefs.pushWebhookUrl = sanitizeWebhookUrl(patch.pushWebhookUrl);
+    }
+    if (typeof patch.obsidianVaultPath === "string") {
+      this.prefs.obsidianVaultPath = sanitizeVaultPath(patch.obsidianVaultPath);
     }
     if (patch.budgets && typeof patch.budgets === "object") {
       const merged = { ...this.prefs.budgets, ...patch.budgets };
@@ -17722,7 +17778,11 @@ var CODING_TOOLS = /* @__PURE__ */ new Set([
   "write_to_file",
   "edit_file",
   "replace_file_content",
-  "multi_replace_file_content"
+  "multi_replace_file_content",
+  "Write",
+  "Edit",
+  "MultiEdit",
+  "NotebookEdit"
 ]);
 var READING_TOOLS = /* @__PURE__ */ new Set([
   "read_file",
@@ -17732,17 +17792,85 @@ var READING_TOOLS = /* @__PURE__ */ new Set([
   "grep_search",
   "search_web",
   "read_url_content",
-  "search_marketplace"
+  "search_marketplace",
+  "Read",
+  "Glob",
+  "Grep",
+  "LS",
+  "WebFetch",
+  "WebSearch"
 ]);
-var TERMINAL_TOOLS = /* @__PURE__ */ new Set(["run_command", "manage_task", "schedule"]);
+var TERMINAL_TOOLS = /* @__PURE__ */ new Set(["run_command", "manage_task", "schedule", "Bash"]);
 var SUBAGENT_TOOLS = /* @__PURE__ */ new Set([
   "invoke_subagent",
   "define_subagent",
   "swarm",
   "send_message",
-  "run_workflow"
+  "run_workflow",
+  "Task",
+  "Agent"
 ]);
 var WAITING_TOOLS = /* @__PURE__ */ new Set(["ask_question", "ask_permission"]);
+var FILE_TOUCH_TOOLS = /* @__PURE__ */ new Set([
+  "write_file",
+  "write_to_file",
+  "edit_file",
+  "replace_file_content",
+  "multi_replace_file_content",
+  "read_file",
+  "view_file",
+  "Write",
+  "Edit",
+  "MultiEdit",
+  "NotebookEdit",
+  "Read"
+]);
+function getLocalLanIp() {
+  try {
+    const nets = os3.networkInterfaces();
+    for (const items of Object.values(nets)) {
+      for (const iface of items || []) {
+        if (!iface.internal && (iface.family === "IPv4" || iface.family === 4) && iface.address) {
+          return iface.address;
+        }
+      }
+    }
+  } catch {
+  }
+  return "127.0.0.1";
+}
+function normalizeTouchedFilePath(rawPath) {
+  if (typeof rawPath !== "string") return "";
+  let text = rawPath.trim();
+  if (!text) return "";
+  text = text.replace(/^(write_file|write_to_file|edit_file|read_file|view_file|Write|Edit|Read)\s*:\s*/i, "");
+  text = unquoteJsonArg(text).replace(/\\/g, "/").trim();
+  if (!text || /^https?:\/\//i.test(text) || text.startsWith("-")) return "";
+  if (!text.includes(".") && !text.includes("/")) return "";
+  const parts = text.split("/").filter(Boolean);
+  if (parts.length === 0) return "";
+  const tail = parts.slice(-3).join("/");
+  return tail.length > 64 ? tail.slice(-64) : tail;
+}
+function extractTouchedFile(toolName, summaryOrPath = "", args = null) {
+  if (args && typeof args === "object") {
+    const rawCandidate = args.Path ?? args.AbsolutePath ?? args.TargetFile ?? args.file_path ?? args.path ?? args.notebook_path ?? "";
+    if (rawCandidate) {
+      const cleaned = normalizeTouchedFilePath(String(rawCandidate));
+      if (cleaned) return cleaned;
+    }
+  }
+  if (toolName && !FILE_TOUCH_TOOLS.has(toolName)) return "";
+  return normalizeTouchedFilePath(String(summaryOrPath || ""));
+}
+function pushTouchedFile(list, filePath) {
+  const clean = normalizeTouchedFilePath(filePath);
+  if (!clean || !Array.isArray(list)) return;
+  const idx = list.indexOf(clean);
+  if (idx !== -1) list.splice(idx, 1);
+  list.unshift(clean);
+  if (list.length > 12) list.length = 12;
+}
 function mapToolToState(toolName) {
   if (!toolName) return "coding";
   if (WAITING_TOOLS.has(toolName)) return "waiting";
@@ -17872,8 +18000,12 @@ var OfficeStore = class {
     this.eventsPartial = "";
     this.hookSessions = /* @__PURE__ */ new Map();
     this.geminiSessions = /* @__PURE__ */ new Map();
+    this.externalSessions = /* @__PURE__ */ new Map();
     this.geminiMessageEvents = [];
     this.transcriptCache = /* @__PURE__ */ new Map();
+    this.claudeCache = /* @__PURE__ */ new Map();
+    this.lastWebhookSentAt = /* @__PURE__ */ new Map();
+    this.prevAgentStates = /* @__PURE__ */ new Map();
     this.feed = [];
     this.eventTimeline = [];
     this.prunedBefore = 0;
@@ -17941,6 +18073,7 @@ var OfficeStore = class {
       this.eventsPartial = "";
       this.hookSessions.clear();
       this.geminiSessions.clear();
+      this.externalSessions.clear();
       this.geminiMessageEvents = [];
       this.feed = [];
       this.eventTimeline = [];
@@ -18020,12 +18153,17 @@ var OfficeStore = class {
       this.applyGeminiRecord(record2);
       return;
     }
+    if (record2.source === "claude-code" || record2.event === "external_event") {
+      this.applyExternalRecord(record2);
+      return;
+    }
     if (record2.event === "ClearOffline") {
       this.prunedBefore = Math.max(this.prunedBefore, Number(record2.ts || Date.now()));
       if (Array.isArray(record2.hiddenIds)) {
         for (const id of record2.hiddenIds) {
           this.hiddenSessionIds.add(id);
           this.geminiSessions.delete(id);
+          this.externalSessions.delete(id);
         }
       }
       return;
@@ -18053,6 +18191,7 @@ var OfficeStore = class {
         toolStartedAt: null,
         pendingToolId: "",
         recentTools: [],
+        touchedFiles: [],
         subagents: [],
         startedAt: ts,
         lastActivityAt: ts,
@@ -18074,6 +18213,7 @@ var OfficeStore = class {
     if (record2.modelName) session.model = record2.modelName;
     if (record2.lastUserInput) session.lastUserInput = cleanUserText(record2.lastUserInput);
     if (record2.transcriptPath) session.transcriptPath = record2.transcriptPath;
+    if (record2.touchedFile) pushTouchedFile(session.touchedFiles, record2.touchedFile);
     session.lastActivityAt = Math.max(session.lastActivityAt, ts);
     session.lastHookEvent = record2.event || "";
     const evt = record2.event;
@@ -18122,6 +18262,8 @@ var OfficeStore = class {
         error: false
       });
       if (session.recentTools.length > 10) session.recentTools.length = 10;
+      const touched = extractTouchedFile(toolName, record2.touchedFile || record2.toolSummary, record2.args);
+      if (touched) pushTouchedFile(session.touchedFiles, touched);
       if (toolName === "invoke_subagent" && record2.toolSummary) {
         if (!session.subagents.includes(record2.toolSummary)) {
           session.subagents.push(record2.toolSummary);
@@ -18314,6 +18456,178 @@ var OfficeStore = class {
     this.applyEventRecord(record2, { persist: true });
     return this.getSnapshot();
   }
+  applyExternalRecord(record2) {
+    const rawId = typeof record2.id === "string" && record2.id.trim() ? record2.id.trim() : typeof record2.conversationId === "string" && record2.conversationId.trim() ? record2.conversationId.trim() : "";
+    if (!rawId) return;
+    this.hiddenSessionIds.delete(rawId);
+    const ts = Number(record2.ts || Date.now());
+    const source = record2.source === "gemini-web" || record2.source === "antigravity" ? record2.source : "claude-code";
+    let session = this.externalSessions.get(rawId);
+    if (!session) {
+      session = {
+        id: rawId,
+        source,
+        room: record2.room || "Claude Code",
+        title: record2.title || `Sess\xE3o ${rawId.slice(0, 8)}`,
+        model: record2.model || "Claude Code",
+        state: "idle",
+        currentTool: "",
+        toolSummary: "",
+        toolStartedAt: null,
+        lastUserInput: "",
+        errorMessage: "",
+        inputTokens: 0,
+        cacheTokens: 0,
+        outputTokens: 0,
+        toolCount: 0,
+        recentTools: [],
+        touchedFiles: [],
+        subagents: [],
+        startedAt: ts,
+        lastActivityAt: ts
+      };
+      this.externalSessions.set(rawId, session);
+    }
+    if (record2.room) session.room = String(record2.room).slice(0, 48);
+    if (record2.title) session.title = String(record2.title).slice(0, 96);
+    if (record2.model) session.model = String(record2.model).slice(0, 60);
+    if (record2.lastUserInput) session.lastUserInput = cleanUserText(record2.lastUserInput);
+    if (typeof record2.inputTokens === "number") session.inputTokens = Math.max(session.inputTokens, record2.inputTokens);
+    if (typeof record2.cacheTokens === "number") session.cacheTokens = Math.max(session.cacheTokens, record2.cacheTokens);
+    if (typeof record2.outputTokens === "number") session.outputTokens = Math.max(session.outputTokens, record2.outputTokens);
+    if (typeof record2.toolCount === "number") session.toolCount = Math.max(session.toolCount, record2.toolCount);
+    if (record2.errorMessage) session.errorMessage = String(record2.errorMessage).slice(0, 140);
+    if (record2.touchedFile) {
+      pushTouchedFile(session.touchedFiles, record2.touchedFile);
+    }
+    if (Array.isArray(record2.touchedFiles)) {
+      for (const tf of record2.touchedFiles) {
+        pushTouchedFile(session.touchedFiles, tf);
+      }
+    }
+    const toolName = record2.currentTool || record2.toolName || "";
+    const toolSummary = record2.toolSummary || "";
+    if (toolName) {
+      session.currentTool = String(toolName);
+      session.toolSummary = String(toolSummary);
+      session.toolStartedAt = ts;
+      session.toolCount += 1;
+      session.recentTools.unshift({
+        name: session.currentTool,
+        summary: session.toolSummary,
+        ts,
+        error: record2.state === "error"
+      });
+      if (session.recentTools.length > 10) session.recentTools.length = 10;
+      const tf = extractTouchedFile(session.currentTool, record2.touchedFile || session.toolSummary, record2.args);
+      if (tf) pushTouchedFile(session.touchedFiles, tf);
+    }
+    const validStates = /* @__PURE__ */ new Set([
+      "thinking",
+      "coding",
+      "reading",
+      "terminal",
+      "subagents",
+      "waiting",
+      "typing",
+      "done",
+      "idle",
+      "dreaming",
+      "error",
+      "offline"
+    ]);
+    const nextState = validStates.has(record2.state) ? record2.state : toolName ? mapToolToState(toolName) : "thinking";
+    session.state = nextState;
+    if (nextState === "done" || nextState === "idle") {
+      session.toolStartedAt = null;
+    }
+    session.lastActivityAt = Math.max(session.lastActivityAt, ts);
+    const msg = toolName ? toolSummary ? `${toolName}: ${toolSummary}` : toolName : record2.title || `Atividade em ${session.room}`;
+    this.pushFeed({
+      ts,
+      source: session.source,
+      agentId: rawId,
+      label: session.room,
+      state: nextState,
+      message: msg
+    });
+    this.pushTimeline({
+      ts,
+      source: session.source,
+      agentId: rawId,
+      room: session.room,
+      state: nextState,
+      toolName: toolName || "",
+      summary: msg
+    });
+  }
+  ingestExternalEvent(payload = {}) {
+    this.syncEvents();
+    const record2 = {
+      ts: Number(payload.ts || Date.now()),
+      event: "external_event",
+      source: payload.source || "claude-code",
+      id: payload.id || payload.conversationId || `cc-${Date.now()}`,
+      room: payload.room || "Claude Code",
+      title: payload.title || "",
+      model: payload.model || "Claude Code",
+      state: payload.state || "",
+      currentTool: payload.currentTool || payload.toolName || "",
+      toolSummary: payload.toolSummary || "",
+      touchedFile: payload.touchedFile || "",
+      touchedFiles: Array.isArray(payload.touchedFiles) ? payload.touchedFiles : void 0,
+      inputTokens: payload.inputTokens,
+      cacheTokens: payload.cacheTokens,
+      outputTokens: payload.outputTokens,
+      toolCount: payload.toolCount,
+      errorMessage: payload.errorMessage || ""
+    };
+    this.applyEventRecord(record2, { persist: true });
+    return this.getSnapshot();
+  }
+  maybeTriggerPushWebhook(agent, prevState, prefs, now) {
+    if (!agent || !prefs?.pushWebhookUrl) return;
+    if (agent.state !== "waiting" && agent.state !== "error") return;
+    if (prevState === agent.state) return;
+    const lastSent = this.lastWebhookSentAt.get(agent.id) || 0;
+    if (now - lastSent < 6e4) return;
+    this.lastWebhookSentAt.set(agent.id, now);
+    const url = prefs.pushWebhookUrl;
+    const msg = agent.state === "error" ? `\u26A0\uFE0F [Pixel Office] Erro em ${agent.personaName} (${agent.room}): ${agent.errorMessage || agent.toolSummary || "verifique o agente"}` : `\u270B [Pixel Office] ${agent.personaName} (${agent.room}) precisa de aprova\xE7\xE3o: ${agent.toolSummary || agent.currentTool || agent.title}`;
+    try {
+      if (typeof fetch !== "function") return;
+      if (/ntfy\.sh\//i.test(url)) {
+        fetch(url, {
+          method: "POST",
+          headers: {
+            Title: "Pixel Office Alert",
+            Priority: agent.state === "error" ? "high" : "default",
+            Tags: agent.state === "error" ? "warning" : "raising_hand"
+          },
+          body: msg
+        }).catch(() => {
+        });
+      } else {
+        fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: msg,
+            text: msg,
+            event: agent.state,
+            agent: agent.personaName,
+            agentId: agent.id,
+            room: agent.room,
+            state: agent.state,
+            message: msg,
+            ts: now
+          })
+        }).catch(() => {
+        });
+      }
+    } catch {
+    }
+  }
   updatePrefs(patch) {
     this.prefsStore.update(patch);
     return this.getSnapshot();
@@ -18340,7 +18654,30 @@ var OfficeStore = class {
     return this.getSnapshot();
   }
   manageKanban(body = {}) {
-    this.prefsStore.upsertKanban(body);
+    const rawAction = String(body.action || "create").toLowerCase();
+    if (rawAction === "list") {
+      return this.getSnapshot();
+    }
+    const normalizedAction = rawAction === "add" ? "create" : rawAction;
+    let resolvedId = body.id;
+    if (normalizedAction === "move" || normalizedAction === "delete") {
+      const currentKanban = this.prefsStore.get().kanban || [];
+      let target = resolvedId ? currentKanban.find((item) => item.id === resolvedId) : null;
+      if (!target) {
+        const needle = String(body.title || body.id || "").trim().toLowerCase();
+        if (needle) {
+          target = currentKanban.find((item) => item.title.toLowerCase() === needle) || currentKanban.find((item) => item.title.toLowerCase().includes(needle));
+        }
+      }
+      if (target) {
+        resolvedId = target.id;
+      }
+    }
+    this.prefsStore.upsertKanban({
+      ...body,
+      action: normalizedAction,
+      id: resolvedId
+    });
     return this.getSnapshot();
   }
   refreshRepos() {
@@ -18528,6 +18865,212 @@ var OfficeStore = class {
     }
     return results;
   }
+  scanClaudeCodeSessions() {
+    const now = Date.now();
+    const claudeRoot = process.env.PIXEL_OFFICE_CLAUDE_DIR || path3.join(os3.homedir(), ".claude", "projects");
+    let projectDirs;
+    try {
+      if (!fs3.existsSync(claudeRoot)) return [];
+      projectDirs = fs3.readdirSync(claudeRoot, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+    const candidates = [];
+    for (const dirEntry of projectDirs) {
+      if (!dirEntry.isDirectory() || dirEntry.name.startsWith(".")) continue;
+      const projDir = path3.join(claudeRoot, dirEntry.name);
+      let files;
+      try {
+        files = fs3.readdirSync(projDir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const f of files) {
+        if (!f.isFile() || !f.name.endsWith(".jsonl")) continue;
+        const filePath = path3.join(projDir, f.name);
+        try {
+          const stat = fs3.statSync(filePath);
+          if (now - stat.mtimeMs > OFFICE_ACTIVE_AGE_MS) continue;
+          candidates.push({
+            id: `cc-${path3.basename(f.name, ".jsonl")}`,
+            projectSlug: dirEntry.name,
+            filePath,
+            size: stat.size,
+            mtimeMs: stat.mtimeMs
+          });
+        } catch {
+        }
+      }
+    }
+    candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    const top = candidates.slice(0, 30);
+    const results = [];
+    for (const item of top) {
+      const cached2 = this.claudeCache.get(item.filePath);
+      if (cached2 && cached2.size === item.size && cached2.mtimeMs === item.mtimeMs) {
+        results.push(cached2.summary);
+        continue;
+      }
+      const summary = this.parseClaudeTranscriptFile(item, now);
+      this.claudeCache.set(item.filePath, {
+        size: item.size,
+        mtimeMs: item.mtimeMs,
+        summary
+      });
+      results.push(summary);
+    }
+    return results;
+  }
+  parseClaudeTranscriptFile(item, now) {
+    let raw = "";
+    try {
+      raw = fs3.readFileSync(item.filePath, "utf8");
+    } catch {
+      return null;
+    }
+    const fallbackRoom = item.projectSlug.split(/[-_]+/).filter(Boolean).slice(-2).join("-") || "Claude Code";
+    let room = fallbackRoom;
+    let cwd = "";
+    let model = "Claude Code";
+    let firstUserInput = "";
+    let lastUserInput = "";
+    let inputTokens = 0;
+    let cacheTokens = 0;
+    let outputTokens = 0;
+    let toolCount = 0;
+    let startedAt = item.mtimeMs;
+    let lastActivityAt = item.mtimeMs;
+    let lastToolName = "";
+    let lastToolSummary = "";
+    let sawFirstTs = false;
+    const recentTools = [];
+    const touchedFiles = [];
+    const subagents = [];
+    const stepMetrics = [];
+    const timelineEvents = [];
+    const cutoff24h = now - OFFICE_ACTIVE_AGE_MS;
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      let rec;
+      try {
+        rec = JSON.parse(trimmed);
+      } catch {
+        continue;
+      }
+      const parsedTs = rec.timestamp ? Date.parse(rec.timestamp) : Number(rec.ts || NaN);
+      const stepTs = Number.isNaN(parsedTs) ? item.mtimeMs : parsedTs;
+      if (!Number.isNaN(parsedTs)) {
+        if (!sawFirstTs) {
+          startedAt = parsedTs;
+          sawFirstTs = true;
+        }
+        lastActivityAt = Math.max(lastActivityAt, parsedTs);
+      }
+      if (typeof rec.cwd === "string" && rec.cwd.trim()) {
+        cwd = rec.cwd.trim();
+        const short = shortProjectName([], cwd);
+        if (short && short !== "Sem Workspace") room = short;
+      }
+      const msg = rec.message || rec;
+      if (typeof msg?.model === "string" && msg.model) {
+        model = msg.model;
+      }
+      if (rec.type === "user" || msg?.role === "user") {
+        const content = typeof msg?.content === "string" ? msg.content : Array.isArray(msg?.content) ? msg.content.filter((b) => b && (b.type === "text" || typeof b.text === "string")).map((b) => b.text).join(" ") : "";
+        const cleaned = cleanUserText(content);
+        if (cleaned) {
+          if (!firstUserInput) firstUserInput = cleaned;
+          lastUserInput = cleaned;
+        }
+      }
+      const usage = msg?.usage || rec.usage;
+      const inTok = Number(usage?.input_tokens || 0);
+      const cacheTok = Number(
+        (usage?.cache_read_input_tokens || 0) + (usage?.cache_creation_input_tokens || 0)
+      );
+      const outTok = Number(usage?.output_tokens || 0);
+      inputTokens += inTok;
+      cacheTokens += cacheTok;
+      outputTokens += outTok;
+      const categories = [];
+      let stepTools = 0;
+      if (Array.isArray(msg?.content)) {
+        for (const block of msg.content) {
+          if (!block || block.type !== "tool_use" || !block.name) continue;
+          toolCount += 1;
+          stepTools += 1;
+          const tName = block.name;
+          const inp = block.input || {};
+          const tSummary = extractToolSummaryFromArgs(inp) || String(inp.file_path || inp.path || inp.command || inp.description || "").slice(0, 80);
+          lastToolName = tName;
+          lastToolSummary = tSummary;
+          categories.push(mapToolCategory(tName));
+          recentTools.unshift({
+            name: tName,
+            summary: tSummary,
+            ts: stepTs,
+            error: false
+          });
+          if (recentTools.length > 10) recentTools.length = 10;
+          const tf = extractTouchedFile(tName, inp.file_path || inp.path || tSummary, inp);
+          if (tf) pushTouchedFile(touchedFiles, tf);
+          if ((tName === "Task" || tName === "Agent") && inp.description) {
+            const subLabel = String(inp.description).slice(0, 32);
+            if (!subagents.includes(subLabel)) {
+              subagents.push(subLabel);
+              if (subagents.length > 6) subagents.shift();
+            }
+          }
+          if (stepTs >= cutoff24h) {
+            timelineEvents.push({
+              ts: stepTs,
+              source: "claude-code",
+              agentId: item.id,
+              state: mapToolToState(tName),
+              toolName: tName,
+              summary: tSummary || tName
+            });
+          }
+        }
+      }
+      if (inTok + outTok + stepTools > 0) {
+        if (categories.length === 0) categories.push("thinking");
+        stepMetrics.push({
+          ts: stepTs,
+          model,
+          inTok,
+          cacheTok,
+          outTok,
+          toolCount: stepTools,
+          categories
+        });
+      }
+    }
+    lastActivityAt = Math.max(lastActivityAt, item.mtimeMs);
+    return {
+      id: item.id,
+      source: "claude-code",
+      room,
+      cwd,
+      model,
+      firstUserInput,
+      lastUserInput,
+      inputTokens,
+      cacheTokens,
+      outputTokens,
+      toolCount,
+      recentTools,
+      touchedFiles,
+      subagents,
+      startedAt,
+      lastActivityAt,
+      lastToolName,
+      lastToolSummary,
+      stepMetrics,
+      timelineEvents
+    };
+  }
   parseTranscriptFile(convId, filePath, mtimeMs) {
     let raw = "";
     try {
@@ -18543,6 +19086,7 @@ var OfficeStore = class {
         outputTokens: 0,
         toolCount: 0,
         recentTools: [],
+        touchedFiles: [],
         subagents: [],
         startedAt: mtimeMs,
         lastActivityAt: mtimeMs,
@@ -18567,6 +19111,7 @@ var OfficeStore = class {
     let lastToolSummary = "";
     let lastMemoryStepTs = 0;
     const recentTools = [];
+    const touchedFiles = [];
     const subagents = [];
     const subagentDetails = [];
     const stepMetrics = [];
@@ -18642,6 +19187,8 @@ var OfficeStore = class {
               error: false
             });
             if (recentTools.length > 10) recentTools.length = 10;
+            const tf = extractTouchedFile(tc.name, tSummary, tc.args);
+            if (tf) pushTouchedFile(touchedFiles, tf);
             if (tc.name === "invoke_subagent" && tc.args) {
               const role = unquoteJsonArg(String(tc.args.Role || tc.args.TypeName || ""));
               if (role && !subagents.includes(role)) {
@@ -18693,6 +19240,7 @@ var OfficeStore = class {
       outputTokens,
       toolCount,
       recentTools,
+      touchedFiles,
       subagents,
       subagentDetails,
       startedAt,
@@ -18874,6 +19422,12 @@ var OfficeStore = class {
     }
     const reset5hInMs = earliest5hTs ? Math.max(0, earliest5hTs + 5 * 36e5 - now) : 0;
     const reset7dInMs = earliest7dTs ? Math.max(0, earliest7dTs + 7 * 864e5 - now) : 0;
+    const activeSpan5hHours = earliest5hTs > 0 ? Math.max(0.5, (now - earliest5hTs) / 36e5) : 0;
+    const burnRatePerHour = activeSpan5hHours > 0 && window5h.totalTokens > 0 ? Math.round(window5h.totalTokens / activeSpan5hHours) : 0;
+    const limit5h = Number(prefs.budgets?.tokens5h || 0);
+    const limit24h = Number(prefs.budgets?.tokens24h || 0);
+    const estimatedExhaust5hMs = burnRatePerHour > 0 && limit5h > window5h.totalTokens ? Math.round((limit5h - window5h.totalTokens) / burnRatePerHour * 36e5) : 0;
+    const estimatedExhaust24hMs = burnRatePerHour > 0 && limit24h > window24h.totalTokens ? Math.round((limit24h - window24h.totalTokens) / burnRatePerHour * 36e5) : 0;
     const byModel = Array.from(modelMap.values()).map((m) => ({
       ...m,
       estimatedUsd24h: Number(m.estimatedUsd24h.toFixed(4))
@@ -18960,6 +19514,9 @@ var OfficeStore = class {
         window7d,
         reset5hInMs,
         reset7dInMs,
+        burnRatePerHour,
+        estimatedExhaust5hMs,
+        estimatedExhaust24hMs,
         byModel,
         cacheSavingsPct,
         geminiMsgs24h,
@@ -19027,13 +19584,15 @@ var OfficeStore = class {
       extraPaths: prefs.extraRepoPaths
     });
     const transcripts = this.scanBrainTranscripts();
+    const claudeTranscripts = this.scanClaudeCodeSessions().filter(Boolean);
+    const allTranscripts = [...transcripts, ...claudeTranscripts];
     const transcriptMap = new Map(transcripts.map((t) => [t.id, t]));
     const allAntigravityIds = /* @__PURE__ */ new Set([
       ...this.hookSessions.keys(),
       ...transcriptMap.keys()
     ]);
     const { analytics, alerts, progression } = this.computeAnalytics(
-      transcripts,
+      allTranscripts,
       now,
       prefs
     );
@@ -19087,6 +19646,9 @@ var OfficeStore = class {
         }
       }
       const subagentDetails = Array.from(subagentDetailsMap.values());
+      const touchedFiles = Array.from(
+        /* @__PURE__ */ new Set([...hook?.touchedFiles || [], ...tr?.touchedFiles || []])
+      ).slice(0, 12);
       agents.push({
         id: convId,
         shortId: convId.slice(0, 8),
@@ -19111,6 +19673,7 @@ var OfficeStore = class {
         outputTokens: tr?.outputTokens || 0,
         toolCount: Math.max(tr?.toolCount || 0, hook?.hookToolCount || 0),
         recentTools,
+        touchedFiles,
         subagents,
         subagentDetails,
         customLook: avatarOv || null,
@@ -19119,6 +19682,111 @@ var OfficeStore = class {
           tr?.startedAt || Number.MAX_SAFE_INTEGER
         ),
         lastActivityAt
+      });
+    }
+    const seenClaudeIds = /* @__PURE__ */ new Set();
+    for (const ext of this.externalSessions.values()) {
+      if (now - ext.lastActivityAt > OFFICE_ACTIVE_AGE_MS) continue;
+      if (this.hiddenSessionIds.has(ext.id) && ext.lastActivityAt <= this.prunedBefore) continue;
+      seenClaudeIds.add(ext.id);
+      const elapsed = now - ext.lastActivityAt;
+      let state = ext.state || "idle";
+      if (state === "done" && elapsed > DONE_TO_IDLE_MS) state = "idle";
+      else if (["thinking", "coding", "reading", "terminal", "subagents"].includes(state) && elapsed > 3 * 60 * 1e3) {
+        state = "idle";
+      }
+      let dreamLabel = "";
+      if (this.dreamingUntil > now && state !== "offline" && (this.dreamingTargetId === ext.id || this.dreamingTargetId === "all-idle" && (state === "idle" || state === "done"))) {
+        state = "dreaming";
+        dreamLabel = this.dreamingLabel || "Reconsolidando mem\xF3rias";
+      }
+      const avatarOv = prefs.avatarOverrides?.[ext.id] || null;
+      const autoRoom = ext.room || "Claude Code";
+      const roomKey = avatarOv?.roomId || (ext.source === "claude-code" ? `cc:${autoRoom}` : `ag:${autoRoom}`);
+      const autoTitle = ext.title || `Sess\xE3o ${ext.id.slice(0, 8)}`;
+      agents.push({
+        id: ext.id,
+        shortId: ext.id.slice(0, 8),
+        source: ext.source || "claude-code",
+        personaName: assignAgentPersonaName(ext.id),
+        title: avatarOv?.nickname || autoTitle,
+        autoTitle,
+        roomId: roomKey,
+        room: autoRoom,
+        workspacePath: "",
+        model: ext.model || "Claude Code",
+        state,
+        sleeping: state === "idle" && elapsed > SLEEP_IDLE_MS,
+        dreamLabel,
+        currentTool: state !== "idle" && state !== "dreaming" ? ext.currentTool || "" : "",
+        toolSummary: state !== "idle" && state !== "dreaming" ? ext.toolSummary || "" : "",
+        toolStartedAt: ext.toolStartedAt || null,
+        lastUserInput: ext.lastUserInput || "",
+        errorMessage: ext.errorMessage || "",
+        inputTokens: ext.inputTokens || 0,
+        cacheTokens: ext.cacheTokens || 0,
+        outputTokens: ext.outputTokens || 0,
+        toolCount: ext.toolCount || 0,
+        recentTools: ext.recentTools || [],
+        touchedFiles: (ext.touchedFiles || []).slice(0, 12),
+        subagents: ext.subagents || [],
+        subagentDetails: [],
+        customLook: avatarOv || null,
+        startedAt: ext.startedAt || ext.lastActivityAt,
+        lastActivityAt: ext.lastActivityAt
+      });
+    }
+    for (const cc of claudeTranscripts) {
+      if (seenClaudeIds.has(cc.id)) continue;
+      if (now - cc.lastActivityAt > OFFICE_ACTIVE_AGE_MS) continue;
+      if (this.hiddenSessionIds.has(cc.id) && cc.lastActivityAt <= this.prunedBefore) continue;
+      const elapsed = now - cc.lastActivityAt;
+      let state = "idle";
+      let dreamLabel = "";
+      if (this.dreamingUntil > now && (this.dreamingTargetId === cc.id || this.dreamingTargetId === "all-idle" && elapsed > DONE_TO_IDLE_MS)) {
+        state = "dreaming";
+        dreamLabel = this.dreamingLabel || "Reconsolidando mem\xF3rias";
+      } else if (elapsed <= 20 * 1e3) {
+        state = cc.lastToolName ? mapToolToState(cc.lastToolName) : "thinking";
+      } else if (elapsed <= 60 * 1e3) {
+        state = "done";
+      }
+      const matchedRepo = matchWorkspaceToRepo(cc.cwd, projectsAndRepos);
+      const autoRoom = matchedRepo?.name || cc.room || "Claude Code";
+      const avatarOv = prefs.avatarOverrides?.[cc.id] || null;
+      const roomKey = avatarOv?.roomId || `cc:${autoRoom}`;
+      const titleSource = cc.firstUserInput || cc.lastUserInput;
+      const autoTitle = titleSource ? titleSource.slice(0, 48) : `Claude ${cc.id.slice(3, 11)}`;
+      agents.push({
+        id: cc.id,
+        shortId: cc.id.slice(0, 8),
+        source: "claude-code",
+        personaName: assignAgentPersonaName(cc.id),
+        title: avatarOv?.nickname || autoTitle,
+        autoTitle,
+        roomId: roomKey,
+        room: autoRoom,
+        workspacePath: cc.cwd || "",
+        model: cc.model || "Claude Code",
+        state,
+        sleeping: state === "idle" && elapsed > SLEEP_IDLE_MS,
+        dreamLabel,
+        currentTool: state !== "idle" && state !== "dreaming" ? cc.lastToolName || "" : "",
+        toolSummary: state !== "idle" && state !== "dreaming" ? cc.lastToolSummary || "" : "",
+        toolStartedAt: null,
+        lastUserInput: cc.lastUserInput || "",
+        errorMessage: "",
+        inputTokens: cc.inputTokens || 0,
+        cacheTokens: cc.cacheTokens || 0,
+        outputTokens: cc.outputTokens || 0,
+        toolCount: cc.toolCount || 0,
+        recentTools: cc.recentTools || [],
+        touchedFiles: (cc.touchedFiles || []).slice(0, 12),
+        subagents: cc.subagents || [],
+        subagentDetails: [],
+        customLook: avatarOv || null,
+        startedAt: cc.startedAt || cc.lastActivityAt,
+        lastActivityAt: cc.lastActivityAt
       });
     }
     for (const gem of this.geminiSessions.values()) {
@@ -19162,12 +19830,18 @@ var OfficeStore = class {
         outputTokens: 0,
         toolCount: gem.turnCount || 0,
         recentTools: [],
+        touchedFiles: [],
         subagents: [],
         subagentDetails: [],
         customLook: avatarOv || null,
         startedAt: gem.startedAt,
         lastActivityAt: gem.lastActivityAt
       });
+    }
+    for (const agent of agents) {
+      const prevState = this.prevAgentStates.get(agent.id);
+      this.maybeTriggerPushWebhook(agent, prevState, prefs, now);
+      this.prevAgentStates.set(agent.id, agent.state);
     }
     agents.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
     const agentsById = new Map(agents.map((a) => [a.id, a]));
@@ -19188,12 +19862,13 @@ var OfficeStore = class {
       let room = roomMap.get(agent.roomId);
       if (!room) {
         const isGemRoom = agent.roomId === "gemini:Gemini Web";
+        const isClaudeRoom = agent.source === "claude-code" || agent.roomId.startsWith("cc:");
         room = {
           id: agent.roomId,
           name: isGemRoom ? "Gemini Web" : agent.room,
           autoName: isGemRoom ? "Gemini Web" : agent.room,
-          kind: isGemRoom ? "gemini-web" : "antigravity",
-          accentColor: "",
+          kind: isGemRoom ? "gemini-web" : isClaudeRoom ? "claude-code" : "antigravity",
+          accentColor: isClaudeRoom ? "#fb923c" : "",
           isCustom: false,
           agentIds: []
         };
@@ -19243,6 +19918,7 @@ var OfficeStore = class {
       "typing"
     ]);
     let antigravityCount = 0;
+    let claudeCodeCount = 0;
     let geminiWebCount = 0;
     let active = 0;
     let totalInputTokens = 0;
@@ -19252,6 +19928,8 @@ var OfficeStore = class {
     for (const agent of agents) {
       if (agent.source === "gemini-web") {
         if (agent.state !== "offline") geminiWebCount += 1;
+      } else if (agent.source === "claude-code") {
+        if (agent.state !== "offline") claudeCodeCount += 1;
       } else {
         antigravityCount += 1;
       }
@@ -19261,16 +19939,20 @@ var OfficeStore = class {
       totalCacheTokens += agent.cacheTokens;
       totalToolCalls += agent.toolCount;
     }
+    const lanIp = getLocalLanIp();
     return {
-      version: "4.0.0",
+      version: "4.1.0",
       updatedAt: now,
       bridgeUrl: `http://127.0.0.1:${this.bridgePort}`,
+      lanUrl: `http://${lanIp}:${this.bridgePort}/mini`,
       extensionPath: EXTENSION_DIR,
       prefs,
+      kanban: prefs.kanban || [],
       stats: {
         total: agents.length,
         active,
         antigravityCount,
+        claudeCodeCount,
         geminiWebCount,
         totalInputTokens,
         totalOutputTokens,
@@ -19284,8 +19966,271 @@ var OfficeStore = class {
       rooms,
       agents,
       feed: this.feed.slice(0, FEED_LIMIT),
-      timeline: this.buildTimeline(transcripts, agentsById, now)
+      timeline: this.buildTimeline(allTranscripts, agentsById, now)
     };
+  }
+  getRepoDiff(repoPath) {
+    if (!repoPath || typeof repoPath !== "string") {
+      return { ok: false, error: "Caminho do reposit\xF3rio n\xE3o informado." };
+    }
+    const prefs = this.prefsStore.get();
+    const repos = this.projectsScanner.scan({ extraPaths: prefs.extraRepoPaths });
+    const trimmed = repoPath.trim();
+    const normTarget = path3.resolve(trimmed).toLowerCase();
+    const matched = repos.find((r) => {
+      if (!r.path) return false;
+      if (r.id === trimmed || r.name === trimmed || r.path === trimmed) return true;
+      return path3.resolve(r.path).toLowerCase() === normTarget;
+    });
+    if (!matched || !matched.path || !fs3.existsSync(matched.path)) {
+      return {
+        ok: false,
+        error: "Reposit\xF3rio n\xE3o autorizado ou n\xE3o encontrado na lista escaneada."
+      };
+    }
+    const execOpts = {
+      cwd: matched.path,
+      timeout: 3e3,
+      windowsHide: true,
+      encoding: "utf8"
+    };
+    let branch = matched.branch || "main";
+    let statusLines = [];
+    let diffStat = "";
+    try {
+      const br = execFileSync2("git", ["rev-parse", "--abbrev-ref", "HEAD"], execOpts).trim();
+      if (br) branch = br;
+    } catch {
+    }
+    try {
+      const rawStatus = execFileSync2("git", ["status", "--short"], execOpts);
+      statusLines = rawStatus.split("\n").map((l) => l.trimEnd()).filter(Boolean).slice(0, 40);
+    } catch {
+      statusLines = [];
+    }
+    try {
+      diffStat = execFileSync2("git", ["diff", "--stat"], execOpts).trim();
+    } catch {
+      diffStat = "";
+    }
+    return {
+      ok: true,
+      name: matched.name,
+      path: matched.path,
+      branch,
+      dirtyCount: statusLines.length,
+      statusLines,
+      diffStat: diffStat || (statusLines.length === 0 ? "Working tree clean (sem altera\xE7\xF5es pendentes)." : "")
+    };
+  }
+  generateObsidianReport() {
+    const snap = this.getSnapshot();
+    const { analytics, progression, projectsAndRepos, agents, prefs } = snap;
+    const now = /* @__PURE__ */ new Date();
+    const isoDate = now.toISOString().slice(0, 10);
+    const todayStr = now.toLocaleDateString("pt-BR");
+    const w24 = analytics.window24h;
+    const w5 = analytics.window5h;
+    const cats = analytics.productivity.categoryCounts;
+    const lines = [
+      "---",
+      `date: ${isoDate}`,
+      "tags:",
+      "  - pixel-office",
+      "  - daily",
+      `level: ${progression.level}`,
+      `xp: ${progression.xp}`,
+      `tokens_5h: ${w5.totalTokens}`,
+      `tokens_24h: ${w24.totalTokens}`,
+      `burn_rate_per_hour: ${analytics.burnRatePerHour || 0}`,
+      `cache_savings_pct: ${analytics.cacheSavingsPct || 0}`,
+      `estimated_usd_24h: ${w24.estimatedUsd.toFixed(4)}`,
+      "---",
+      "",
+      `# \u{1F3E2} Pixel Office \u2014 Di\xE1rio de Bordo (${todayStr})`,
+      "",
+      "## \u{1F4CA} Consumo & Produtividade",
+      `- **N\xEDvel do Escrit\xF3rio:** Lv ${progression.level} (${progression.xp.toLocaleString("pt-BR")} XP)`,
+      `- **Ritmo de Consumo (Burn Rate):** ~${(analytics.burnRatePerHour || 0).toLocaleString("pt-BR")} tokens/hora`,
+      `- **Tempo ativo hoje:** ~${analytics.productivity.activeMinutesToday} min (ocioso estimado: ~${analytics.productivity.idleMinutesToday} min)`,
+      `- **Tokens (24h):** ${w24.totalTokens.toLocaleString("pt-BR")} (Input ${w24.inputTokens.toLocaleString("pt-BR")} \xB7 Output ${w24.outputTokens.toLocaleString("pt-BR")} \xB7 Cache ${w24.cacheTokens.toLocaleString("pt-BR")} \u2014 economia de **${analytics.cacheSavingsPct}%**)`,
+      `- **Tokens (5h):** ${w5.totalTokens.toLocaleString("pt-BR")} \xB7 Custo estimado (24h): ~$${w24.estimatedUsd.toFixed(4)} USD`,
+      `- **Distribui\xE7\xE3o:** Editando (${cats.coding}) \xB7 Lendo (${cats.reading}) \xB7 Terminal (${cats.terminal}) \xB7 Subagentes (${cats.subagents}) \xB7 Pensando (${cats.thinking})`,
+      "",
+      `## \u{1F916} Sess\xF5es & Agentes (${agents.length})`
+    ];
+    if (agents.length === 0) {
+      lines.push("- Nenhuma sess\xE3o registrada nas \xFAltimas 24h.");
+    } else {
+      for (const a of agents) {
+        const origin = a.source === "gemini-web" ? "Gemini Web" : a.source === "claude-code" ? "Claude Code" : "Antigravity";
+        const filesTag = Array.isArray(a.touchedFiles) && a.touchedFiles.length > 0 ? ` \xB7 Arquivos: ${a.touchedFiles.slice(0, 5).map((f) => `\`${f}\``).join(", ")}` : "";
+        lines.push(
+          `- **[${origin}] ${a.personaName} \u2014 ${a.title}** em [[${a.room}]] (${a.model} \xB7 ${(a.inputTokens + a.outputTokens).toLocaleString("pt-BR")} tok \xB7 ${a.toolCount} tools)${filesTag}`
+        );
+      }
+    }
+    lines.push("", `## \u{1F419} GitHub & Projetos (${projectsAndRepos.length})`);
+    if (projectsAndRepos.length === 0) {
+      lines.push("- Nenhum reposit\xF3rio conectado.");
+    } else {
+      for (const r of projectsAndRepos) {
+        const statusBadge = r.dirtyCount > 0 ? `IMPACTO \xB7 ${r.dirtyCount} arq` : "LIMPO";
+        lines.push(`- [[${r.name}]] (${r.kind}) \u2014 branch \`${r.branch || "main"}\` \xB7 **${statusBadge}**`);
+      }
+    }
+    const kanban = prefs.kanban || [];
+    lines.push("", `## \u{1F4CB} Quadro Kanban (${kanban.length})`);
+    if (kanban.length === 0) {
+      lines.push("- Nenhuma tarefa no Kanban.");
+    } else {
+      for (const k of kanban) {
+        const mark = k.status === "done" ? "x" : " ";
+        lines.push(`- [${mark}] **(${k.status.toUpperCase()})** ${k.title} \u2014 [[${k.room}]]`);
+      }
+    }
+    return lines.join("\n");
+  }
+  generateHtmlReport() {
+    const snap = this.getSnapshot();
+    const { analytics, progression, projectsAndRepos, agents, prefs } = snap;
+    const now = /* @__PURE__ */ new Date();
+    const todayStr = now.toLocaleDateString("pt-BR");
+    const w24 = analytics.window24h;
+    const w5 = analytics.window5h;
+    const cats = analytics.productivity.categoryCounts;
+    const esc2 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const catEntries = [
+      ["Editando (Coding)", cats.coding || 0, "#5e6ad2"],
+      ["Lendo (Reading)", cats.reading || 0, "#38bdf8"],
+      ["Terminal", cats.terminal || 0, "#00d992"],
+      ["Subagentes / Swarm", cats.subagents || 0, "#c084fc"],
+      ["Pensando", cats.thinking || 0, "#ffc533"]
+    ];
+    const maxCat = Math.max(1, ...catEntries.map((c) => c[1]));
+    const svgBars = catEntries.map(([label, count, color], idx) => {
+      const y = 16 + idx * 32;
+      const barW = Math.max(4, Math.round(count / maxCat * 280));
+      return `<g transform="translate(0,${y})">
+          <text x="0" y="14" fill="#cbd5e1" font-size="12" font-family="Inter,Segoe UI,sans-serif">${esc2(label)}</text>
+          <rect x="145" y="2" width="280" height="16" rx="4" fill="#181a20"/>
+          <rect x="145" y="2" width="${barW}" height="16" rx="4" fill="${color}"/>
+          <text x="435" y="14" fill="#f8fafc" font-size="12" font-weight="600" font-family="Consolas,monospace">${count}</text>
+        </g>`;
+    }).join("");
+    const agentRows = agents.map((a) => {
+      const badgeColor = a.source === "gemini-web" ? "#a855f7" : a.source === "claude-code" ? "#fb923c" : "#5e6ad2";
+      const files = (a.touchedFiles || []).map((f) => `<span class="chip">${esc2(f)}</span>`).join(" ");
+      return `<tr class="filter-row">
+          <td><span class="badge" style="background:${badgeColor}">${esc2(a.source)}</span> <strong>${esc2(a.personaName)}</strong></td>
+          <td>${esc2(a.room)}</td>
+          <td>${esc2(a.title)}</td>
+          <td><code>${esc2(a.model)}</code></td>
+          <td>${(a.inputTokens + a.outputTokens).toLocaleString("pt-BR")}</td>
+          <td>${a.toolCount}</td>
+          <td>${files || '<span class="muted">\u2014</span>'}</td>
+        </tr>`;
+    }).join("");
+    const repoRows = projectsAndRepos.map((r) => {
+      const statusColor = r.dirtyCount > 0 ? "#ffc533" : "#00d992";
+      const statusText = r.dirtyCount > 0 ? `IMPACTO \xB7 ${r.dirtyCount} arq` : "LIMPO";
+      return `<tr class="filter-row">
+          <td><strong>${esc2(r.name)}</strong></td>
+          <td>${esc2(r.kind)}</td>
+          <td><code>${esc2(r.branch || "main")}</code></td>
+          <td><span style="color:${statusColor};font-weight:700">${esc2(statusText)}</span></td>
+          <td class="muted">${esc2(r.lastCommitMsg || "\u2014")}</td>
+        </tr>`;
+    }).join("");
+    const kanbanItems = (prefs.kanban || []).map(
+      (k) => `<div class="kb-item"><span class="kb-tag kb-${esc2(k.status)}">${esc2(k.status.toUpperCase())}</span> <strong>${esc2(k.title)}</strong> <span class="muted">(${esc2(k.room)})</span></div>`
+    ).join("");
+    return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pixel Office v4.1 \u2014 Relat\xF3rio Interativo (${esc2(todayStr)})</title>
+<style>
+  :root{color-scheme:dark;font-family:Inter,"Segoe UI",system-ui,sans-serif;background:#0b0c10;color:#f7f8f8}
+  body{max-width:1080px;margin:0 auto;padding:28px 20px}
+  header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #22252e;padding-bottom:16px;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+  h1{font-size:20px;margin:0}
+  .sub{color:#8a8f98;font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:22px}
+  .card{background:#12141a;border:1px solid #232630;border-radius:10px;padding:14px}
+  .card-label{color:#8a8f98;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+  .card-val{font-size:20px;font-weight:700;margin-top:4px}
+  h2{font-size:15px;margin:22px 0 10px;color:#e2e8f0}
+  input.search{width:100%;max-width:340px;background:#12141a;border:1px solid #2c303d;color:#f7f8f8;padding:7px 11px;border-radius:7px;font-size:13px}
+  table{width:100%;border-collapse:collapse;background:#12141a;border:1px solid #232630;border-radius:10px;overflow:hidden;font-size:12.5px}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid #1d2029}
+  th{background:#171a22;color:#94a3b8;font-weight:600}
+  .badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:700;color:#090b10;margin-right:4px}
+  .chip{display:inline-block;background:#1e2230;border:1px solid #2e3446;padding:1px 6px;border-radius:4px;font-family:Consolas,monospace;font-size:11px;margin:1px}
+  .muted{color:#8a8f98}
+  .kb-item{padding:7px 10px;border-bottom:1px solid #1d2029;font-size:13px}
+  .kb-tag{display:inline-block;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-right:6px;background:#272a36}
+  .kb-done{background:#065f46;color:#6ee7b7}
+  .kb-doing{background:#1e3a8a;color:#93c5fd}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>\u{1F3E2} Pixel Office v4.1 \u2014 Relat\xF3rio Interativo (${esc2(todayStr)})</h1>
+    <div class="sub">Lv ${progression.level} (${progression.xp.toLocaleString("pt-BR")} XP) \xB7 Economia de Cache: ${analytics.cacheSavingsPct}% \xB7 Gerado em ${esc2(now.toLocaleTimeString("pt-BR"))}</div>
+  </div>
+  <input class="search" id="q" type="search" placeholder="Filtrar agentes, salas, arquivos ou repos..." oninput="filterRows(this.value)"/>
+</header>
+<div class="kpis">
+  <div class="card"><div class="card-label">Tokens (5h)</div><div class="card-val">${w5.totalTokens.toLocaleString("pt-BR")}</div></div>
+  <div class="card"><div class="card-label">Tokens (24h)</div><div class="card-val">${w24.totalTokens.toLocaleString("pt-BR")}</div></div>
+  <div class="card"><div class="card-label">\u{1F525} Burn Rate</div><div class="card-val">~${(analytics.burnRatePerHour || 0).toLocaleString("pt-BR")}/h</div></div>
+  <div class="card"><div class="card-label">Custo Estimado (24h)</div><div class="card-val">$${w24.estimatedUsd.toFixed(4)}</div></div>
+  <div class="card"><div class="card-label">Tempo Ativo Hoje</div><div class="card-val">~${analytics.productivity.activeMinutesToday}m</div></div>
+</div>
+<div class="card">
+  <div class="card-label" style="margin-bottom:8px">Distribui\xE7\xE3o de Ferramentas Hoje</div>
+  <svg width="490" height="175" viewBox="0 0 490 175" style="max-width:100%">${svgBars}</svg>
+</div>
+<h2>\u{1F916} Sess\xF5es & Floorplan (${agents.length})</h2>
+<table>
+  <thead><tr><th>Agente</th><th>Sala</th><th>Tarefa</th><th>Modelo</th><th>Tokens</th><th>Tools</th><th>Floorplan (Arquivos Tocados)</th></tr></thead>
+  <tbody>${agentRows || '<tr><td colspan="7" class="muted">Nenhuma sess\xE3o nas \xFAltimas 24h.</td></tr>'}</tbody>
+</table>
+<h2>\u{1F419} GitHub & Projetos (${projectsAndRepos.length})</h2>
+<table>
+  <thead><tr><th>Reposit\xF3rio</th><th>Tipo</th><th>Branch</th><th>Farol Status</th><th>\xDAltimo Commit</th></tr></thead>
+  <tbody>${repoRows || '<tr><td colspan="5" class="muted">Nenhum reposit\xF3rio conectado.</td></tr>'}</tbody>
+</table>
+<h2>\u{1F4CB} Quadro Kanban (${(prefs.kanban || []).length})</h2>
+<div class="card">${kanbanItems || '<div class="muted">Nenhuma tarefa no Kanban.</div>'}</div>
+<script>
+function filterRows(q){
+  var needle=(q||'').toLowerCase();
+  document.querySelectorAll('.filter-row').forEach(function(tr){
+    tr.style.display=!needle||tr.textContent.toLowerCase().indexOf(needle)!==-1?'':'none';
+  });
+}
+</script>
+</body>
+</html>`;
+  }
+  exportObsidianToVault(customVaultPath = "") {
+    const prefs = this.prefsStore.get();
+    const vaultPath = String(customVaultPath || prefs.obsidianVaultPath || "").trim();
+    if (!vaultPath) {
+      throw new Error("Configure o caminho do cofre Obsidian nas prefer\xEAncias antes de exportar.");
+    }
+    const resolvedVault = path3.resolve(vaultPath);
+    fs3.mkdirSync(resolvedVault, { recursive: true });
+    const isoDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const filename = `Pixel-Office-${isoDate}.md`;
+    const filePath = path3.join(resolvedVault, filename);
+    const markdown = this.generateObsidianReport();
+    fs3.writeFileSync(filePath, markdown, "utf8");
+    return { ok: true, filePath, filename };
   }
   generateDailyReport() {
     const snap = this.getSnapshot();
@@ -19360,7 +20305,42 @@ function setCorsHeaders(req, res) {
     res.setHeader("Vary", "Origin");
   }
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Pixel-Office-Pin");
+}
+function isLoopbackAddress(addr) {
+  if (!addr || typeof addr !== "string") return true;
+  return addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1" || addr.startsWith("127.");
+}
+function parsePinCookie(cookieHeader) {
+  if (!cookieHeader || typeof cookieHeader !== "string") return "";
+  const match = cookieHeader.match(/(?:^|;\s*)po_pin=(\d{4})(?:;|$)/);
+  return match ? match[1] : "";
+}
+function renderPinPromptHtml(pathname) {
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pixel Office v4.1 \u2014 Acesso LAN Protegido</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0c10;color:#f7f8f8;font-family:Inter,"Segoe UI",system-ui,sans-serif}
+  form{background:#12141a;border:1px solid #262934;border-radius:12px;padding:24px;width:280px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+  h1{font-size:16px;margin:0 0 6px}
+  p{font-size:12.5px;color:#8a8f98;margin:0 0 16px}
+  input{width:120px;text-align:center;font-size:22px;letter-spacing:.25em;padding:8px;border-radius:8px;border:1px solid #323644;background:#0b0c10;color:#f7f8f8;margin-bottom:14px}
+  button{width:100%;padding:9px;border-radius:8px;border:0;background:#5e6ad2;color:#fff;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+  <form method="GET" action="${pathname}">
+    <h1>\u{1F512} Pixel Office LAN</h1>
+    <p>Digite o PIN de 4 d\xEDgitos configurado no escrit\xF3rio:</p>
+    <input type="password" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="\u2022\u2022\u2022\u2022" autofocus required/>
+    <button type="submit">Entrar</button>
+  </form>
+</body>
+</html>`;
 }
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -19485,16 +20465,42 @@ async function startHttpBridge(options = {}) {
     }
     const url = new URL(req.url || "/", `http://127.0.0.1:${port}`);
     const pathname = url.pathname;
+    const lanIp = getLocalLanIp();
+    const lanUrl = `http://${lanIp}:${port}/mini`;
     if (req.method === "GET" && pathname === "/health") {
       sendJson(res, 200, {
         ok: true,
         service: "pixel-office",
-        version: "4.0.0",
-        port
+        version: "4.1.0",
+        port,
+        lanUrl
       });
       return;
     }
-    if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+    if (!isLoopbackAddress(req.socket?.remoteAddress)) {
+      const prefs = store2.prefsStore?.get?.() || {};
+      const expectedPin = String(prefs.lanPin || "4748");
+      const queryPin = url.searchParams.get("pin") || "";
+      const headerPin = String(req.headers["x-pixel-office-pin"] || "");
+      const cookiePin = parsePinCookie(req.headers.cookie);
+      const providedPin = queryPin || headerPin || cookiePin;
+      if (providedPin !== expectedPin) {
+        if (pathname.startsWith("/api/")) {
+          sendJson(res, 401, { ok: false, error: "PIN de 4 d\xEDgitos inv\xE1lido ou ausente para acesso LAN." });
+        } else {
+          res.writeHead(401, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store"
+          });
+          res.end(renderPinPromptHtml(pathname));
+        }
+        return;
+      }
+      if (queryPin === expectedPin) {
+        res.setHeader("Set-Cookie", `po_pin=${expectedPin}; Path=/; SameSite=Lax`);
+      }
+    }
+    if (req.method === "GET" && (pathname === "/" || pathname === "/index.html" || pathname === "/mini")) {
       try {
         const html = fs4.readFileSync(htmlPath, "utf8");
         res.writeHead(200, {
@@ -19512,8 +20518,59 @@ async function startHttpBridge(options = {}) {
       sendJson(res, 200, store2.getSnapshot());
       return;
     }
+    if (req.method === "GET" && pathname === "/api/repo-diff") {
+      const targetPath = url.searchParams.get("path") || "";
+      const diffResult = store2.getRepoDiff(targetPath);
+      sendJson(res, diffResult.ok ? 200 : 400, diffResult);
+      return;
+    }
     if (req.method === "GET" && pathname === "/api/daily-report") {
-      sendJson(res, 200, { ok: true, markdown: store2.generateDailyReport() });
+      const format = (url.searchParams.get("format") || "md").toLowerCase();
+      const isoDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      if (format === "obsidian") {
+        const markdown = store2.generateObsidianReport();
+        sendJson(res, 200, {
+          ok: true,
+          format: "obsidian",
+          filename: `Pixel-Office-${isoDate}.md`,
+          markdown
+        });
+        return;
+      }
+      if (format === "html") {
+        const html = store2.generateHtmlReport();
+        if (url.searchParams.get("raw") === "1") {
+          res.writeHead(200, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store"
+          });
+          res.end(html);
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          format: "html",
+          filename: `Pixel-Office-${isoDate}.html`,
+          html
+        });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        format: "md",
+        filename: `Pixel-Office-${isoDate}.md`,
+        markdown: store2.generateDailyReport()
+      });
+      return;
+    }
+    if (req.method === "POST" && pathname === "/api/export/obsidian") {
+      try {
+        const body = await readJsonBody(req);
+        const result = store2.exportObsidianToVault(body.vaultPath);
+        sendJson(res, 200, result);
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message });
+      }
       return;
     }
     if (req.method === "GET" && pathname === "/api/events") {
@@ -19553,6 +20610,17 @@ async function startHttpBridge(options = {}) {
         store2.ingestGeminiEvent(body);
         broadcastSnapshot(true);
         sendJson(res, 200, { ok: true });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message });
+      }
+      return;
+    }
+    if (req.method === "POST" && pathname === "/api/external-event") {
+      try {
+        const body = await readJsonBody(req);
+        const snapshot = store2.ingestExternalEvent(body);
+        broadcastSnapshot(true);
+        sendJson(res, 200, { ok: true, snapshot });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err.message });
       }
@@ -19641,8 +20709,12 @@ async function startHttpBridge(options = {}) {
       resolve({ reusedExisting: false, error: err.message, port, stop: async () => {
       } });
     });
-    server2.listen(port, "127.0.0.1", () => {
-      console.error(`[pixel-office] HTTP/SSE bridge v4.0 listening at http://127.0.0.1:${port}`);
+    const initPrefs = store2.prefsStore?.get?.() || {};
+    const bindHost = options.host || (initPrefs.lanEnabled || process.env.PIXEL_OFFICE_LAN === "1" ? "0.0.0.0" : "127.0.0.1");
+    server2.listen(port, bindHost, () => {
+      console.error(
+        `[pixel-office] HTTP/SSE bridge v4.1 listening at http://${bindHost}:${port} (LAN: http://${getLocalLanIp()}:${port}/mini)`
+      );
       const stop = async () => {
         clearInterval(pollTimer);
         clearInterval(keepaliveTimer);
@@ -19679,8 +20751,8 @@ function formatNumber(n) {
 function buildSummaryText(snapshot) {
   const { stats, agents, bridgeUrl, analytics, progression, projectsAndRepos, alerts } = snapshot;
   const lines = [
-    `Pixel Office v4.0 ativo (${bridgeUrl}) \xB7 Lv ${progression?.level || 1} (${formatNumber(progression?.xp)} XP).`,
-    `Agentes: ${stats.total} total (${stats.active} ativos agora \xB7 ${stats.antigravityCount} Antigravity \xB7 ${stats.geminiWebCount} Gemini Web) \xB7 ${projectsAndRepos?.length || 0} repos/projetos.`,
+    `Pixel Office v4.1 ativo (${bridgeUrl}) \xB7 Lv ${progression?.level || 1} (${formatNumber(progression?.xp)} XP).`,
+    `Agentes: ${stats.total} total (${stats.active} ativos agora \xB7 ${stats.antigravityCount} Antigravity \xB7 ${stats.claudeCodeCount || 0} Claude Code \xB7 ${stats.geminiWebCount} Gemini Web) \xB7 ${projectsAndRepos?.length || 0} repos/projetos.`,
     `Consumo 5h: ${formatNumber(analytics?.window5h?.totalTokens)} tokens \xB7 24h: ${formatNumber(analytics?.window24h?.totalTokens)} tokens (economia de cache: ${analytics?.cacheSavingsPct || 0}% \xB7 ~$${(analytics?.window24h?.estimatedUsd || 0).toFixed(4)}).`
   ];
   if (alerts && alerts.length > 0) {
@@ -19708,7 +20780,7 @@ function readAppHtml() {
   }
 }
 var server = new Server(
-  { name: "pixel-office", version: "4.0.0" },
+  { name: "pixel-office", version: "4.1.0" },
   {
     capabilities: {
       tools: {},
@@ -19762,7 +20834,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: {
           filter: {
             type: "string",
-            enum: ["all", "antigravity", "gemini-web"],
+            enum: ["all", "antigravity", "claude-code", "gemini-web"],
             description: "Filtro inicial opcional de plataforma."
           },
           theme: {
@@ -19851,6 +20923,39 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
           }
         }
       }
+    },
+    {
+      name: "manage_office_kanban",
+      title: "Gerenciar Kanban do Pixel Office",
+      description: "Lista, adiciona, move ou exclui cart\xF5es de tarefas no quadro Kanban do Pixel Office (permite localizar cart\xF5es por ID ou por t\xEDtulo).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["list", "add", "move", "delete"],
+            default: "list",
+            description: "Opera\xE7\xE3o no Kanban: list (padr\xE3o), add, move ou delete."
+          },
+          id: {
+            type: "string",
+            description: "ID do cart\xE3o Kanban (para move/delete; se omitido, pode localizar por substring de title)."
+          },
+          title: {
+            type: "string",
+            description: "T\xEDtulo da tarefa (para add, ou substring para localizar o cart\xE3o em move/delete)."
+          },
+          room: {
+            type: "string",
+            description: "Sala ou projeto associado ao cart\xE3o (ex.: pixel-office, Geral)."
+          },
+          status: {
+            type: "string",
+            enum: ["todo", "doing", "done"],
+            description: "Coluna de destino do cart\xE3o: todo, doing ou done."
+          }
+        }
+      }
     }
   ]
 }));
@@ -19930,6 +21035,25 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       structuredContent: result.snapshot
     };
   }
+  if (name === "manage_office_kanban") {
+    const action = String(args.action || "list").toLowerCase();
+    const snapshot = store.manageKanban({ ...args, action });
+    const kanban = snapshot.prefs?.kanban || [];
+    const lines = [
+      `Kanban do Pixel Office (${kanban.length} ${kanban.length === 1 ? "tarefa" : "tarefas"}):`
+    ];
+    if (kanban.length === 0) {
+      lines.push("- Nenhuma tarefa cadastrada no Kanban.");
+    } else {
+      for (const item of kanban) {
+        lines.push(`- [${item.id}] (${item.status.toUpperCase()}) ${item.title} \u2014 sala: ${item.room}`);
+      }
+    }
+    return {
+      content: [{ type: "text", text: lines.join("\n") }],
+      structuredContent: snapshot
+    };
+  }
   throw new Error(`Unknown tool: ${name}`);
 });
 async function main() {
@@ -19940,7 +21064,7 @@ async function main() {
   });
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error("[pixel-office] MCP server v4.0 ready on stdio");
+  console.error("[pixel-office] MCP server v4.1 ready on stdio");
   const shutdown = async () => {
     try {
       await bridge.stop?.();

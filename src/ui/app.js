@@ -10,6 +10,7 @@ import {
   STATE_LABELS_PT,
 } from './office-canvas.js';
 import { getAgentPersonality, SocialEngine } from './social-engine.js';
+import { playSound } from './sound-engine.js';
 import { drawAvatarPortrait } from './world-sprites.js';
 
 const BRIDGE_URL = 'http://127.0.0.1:4748';
@@ -68,6 +69,9 @@ const els = {
   zoomLabel: document.getElementById('zoom-label'),
   btnAddRoom: document.getElementById('btn-add-room'),
   btnDream: document.getElementById('btn-dream'),
+  btnPomodoro: document.getElementById('btn-pomodoro'),
+  pomoLabel: document.getElementById('pomo-label'),
+  btnStandup: document.getElementById('btn-standup'),
   btnTools: document.getElementById('btn-tools'),
   btnDemo: document.getElementById('btn-demo'),
   btnCmdPalette: document.getElementById('btn-cmd-palette'),
@@ -109,6 +113,9 @@ const els = {
   btnDrawerOpenUrl: document.getElementById('btn-drawer-open-url'),
   drawerNowTool: document.getElementById('drawer-now-tool'),
   drawerNowAge: document.getElementById('drawer-now-age'),
+  drawerFloorplanBlock: document.getElementById('drawer-floorplan-block'),
+  drawerFloorplanCount: document.getElementById('drawer-floorplan-count'),
+  drawerFloorplanList: document.getElementById('drawer-floorplan-list'),
   drawerTechDetails: document.getElementById('drawer-tech-details'),
   drawerTokensGrid: document.getElementById('drawer-tokens-grid'),
   dlgTokIn: document.getElementById('dlg-tok-in'),
@@ -154,6 +161,13 @@ const els = {
   btnToastRespond: document.getElementById('btn-toast-respond'),
   btnToastDismiss: document.getElementById('btn-toast-dismiss'),
 
+  miniControlBar: document.getElementById('mini-control-bar'),
+  btnMiniStandup: document.getElementById('btn-mini-standup'),
+  btnMiniPomodoro: document.getElementById('btn-mini-pomodoro'),
+  btnMiniDream: document.getElementById('btn-mini-dream'),
+  btnMiniSound: document.getElementById('btn-mini-sound'),
+  btnMiniFull: document.getElementById('btn-mini-full'),
+
   toolsDialog: document.getElementById('tools-dialog'),
   usageSummary: document.getElementById('usage-summary'),
   tabCountRepos: document.getElementById('tab-count-repos'),
@@ -170,6 +184,7 @@ const els = {
   replaySpeed: document.getElementById('replay-speed'),
   replaySlider: document.getElementById('replay-slider'),
   replayStatus: document.getElementById('replay-status'),
+  replayMarkers: document.getElementById('replay-markers'),
   replayEventsList: document.getElementById('replay-events-list'),
 
   roomDialog: document.getElementById('room-dialog'),
@@ -193,7 +208,14 @@ const els = {
   cfgBudgetAlerts: document.getElementById('cfg-budget-alerts'),
   btnNotif: document.getElementById('btn-notif'),
   btnSound: document.getElementById('btn-sound'),
+  hudSoundIcon: document.getElementById('hud-sound-icon'),
+  cfgSoundProfile: document.getElementById('cfg-sound-profile'),
   cfgPetType: document.getElementById('cfg-pet-type'),
+  cfgLanEnabled: document.getElementById('cfg-lan-enabled'),
+  cfgLanPin: document.getElementById('cfg-lan-pin'),
+  cfgLanUrlPreview: document.getElementById('cfg-lan-url-preview'),
+  cfgPushWebhook: document.getElementById('cfg-push-webhook'),
+  cfgObsidianVault: document.getElementById('cfg-obsidian-vault'),
   cfgTok5h: document.getElementById('cfg-tok-5h'),
   cfgTok24h: document.getElementById('cfg-tok-24h'),
   cfgTok7d: document.getElementById('cfg-tok-7d'),
@@ -210,6 +232,9 @@ const els = {
   repoDlgPath: document.getElementById('repo-dlg-path'),
   repoCommitBlock: document.getElementById('repo-commit-block'),
   repoDlgCommit: document.getElementById('repo-dlg-commit'),
+  repoDifftourBlock: document.getElementById('repo-difftour-block'),
+  repoDlgDiffMeta: document.getElementById('repo-dlg-diff-meta'),
+  repoDlgDifftour: document.getElementById('repo-dlg-difftour'),
   repoGithubBlock: document.getElementById('repo-github-block'),
   repoDlgSlug: document.getElementById('repo-dlg-slug'),
   btnOpenGithub: document.getElementById('btn-open-github'),
@@ -229,8 +254,11 @@ const appState = {
   hostCaps: null,
   demoMode: false,
   demoDreamMap: new Map(),
-  soundEnabled: false,
+  soundProfile: 'subtle',
   notifEnabled: false,
+  miniMode: false,
+  prevLevel: 0,
+  lastServerSoundProfile: null,
   filter: 'all',
   searchQuery: '',
   officeTheme: 'auto',
@@ -267,7 +295,90 @@ const appState = {
   lastSseAt: 0,
   forceRefreshFn: null,
   liveTickTimer: null,
+  pomoMode: 'off',
+  pomoEndsAt: 0,
+  pomoBreakToastUntil: 0,
 };
+
+const COMMON_FOCUS_ROOMS = [
+  { id: 'common:recepcao', name: 'Recepção', sub: 'Hall de entrada e Jokenpô' },
+  { id: 'common:copa', name: 'Copa', sub: 'Café, geladeira e pausa social' },
+  { id: 'common:descanso', name: 'Descanso', sub: 'Camas e soneca dos agentes' },
+  { id: 'common:lounge', name: 'Lounge', sub: 'TV, ping-pong e fliperamas' },
+  { id: 'common:banheiros', name: 'Banheiros', sub: 'Espelhos e pias' },
+];
+
+const EMPTY_SNAPSHOT = {
+  version: '4.1.0',
+  updatedAt: 0,
+  bridgeUrl: BRIDGE_URL,
+  lanUrl: '',
+  prefs: {
+    petType: 'cyberfox',
+    officeTheme: 'auto',
+    soundProfile: 'subtle',
+    socialEnabled: true,
+    budgetAlertsEnabled: true,
+    lanEnabled: false,
+    lanPin: '4748',
+    pushWebhookUrl: '',
+    obsidianVaultPath: '',
+    customRooms: [],
+    roomOverrides: {},
+    avatarOverrides: {},
+    budgets: {
+      tokens5h: 6000000,
+      tokens24h: 15000000,
+      tokens7d: 80000000,
+      geminiMsgs24h: 100,
+      longTaskWarnSec: 180,
+    },
+    kanban: [],
+    extraRepoPaths: [],
+  },
+  stats: {
+    total: 0,
+    active: 0,
+    antigravityCount: 0,
+    claudeCodeCount: 0,
+    geminiWebCount: 0,
+    totalInputTokens: 0,
+    totalOutputTokens: 0,
+    totalCacheTokens: 0,
+    totalToolCalls: 0,
+  },
+  analytics: {
+    window5h: { inputTokens: 0, cacheTokens: 0, outputTokens: 0, totalTokens: 0, toolCalls: 0, estimatedUsd: 0 },
+    window24h: { inputTokens: 0, cacheTokens: 0, outputTokens: 0, totalTokens: 0, toolCalls: 0, estimatedUsd: 0 },
+    window7d: { inputTokens: 0, cacheTokens: 0, outputTokens: 0, totalTokens: 0, toolCalls: 0, estimatedUsd: 0 },
+    reset5hInMs: 0,
+    reset7dInMs: 0,
+    byModel: [],
+    cacheSavingsPct: 0,
+    geminiMsgs24h: 0,
+    productivity: { activeMinutesToday: 0, idleMinutesToday: 0, categoryCounts: {} },
+  },
+  alerts: [],
+  progression: {
+    xp: 0,
+    level: 1,
+    prevLevelXp: 0,
+    nextLevelXp: 120,
+    unlockedFurniture: ['coffee', 'plant'],
+  },
+  projectsAndRepos: [],
+  rooms: [],
+  agents: [],
+  feed: [],
+  timeline: [],
+};
+
+function el(tag, className = '', text = '') {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== '' && text !== null && text !== undefined) node.textContent = String(text);
+  return node;
+}
 
 function getExtensionPath() {
   return appState.liveSnapshot?.extensionPath || DEFAULT_EXT_PATH;
@@ -381,43 +492,68 @@ function getStateDotColor(agent) {
   return '#38bdf8';
 }
 
+const SOUND_ORDER = ['subtle', 'full', 'mute'];
+const SOUND_ICONS = { subtle: '🔔', full: '🔊', mute: '🔇' };
+const SOUND_LABELS = {
+  subtle: '🔔 Discreto',
+  full: '🔊 Completo',
+  mute: '🔇 Mudo',
+};
+
+function getSoundProfile() {
+  return SOUND_ORDER.includes(appState.soundProfile) ? appState.soundProfile : 'subtle';
+}
+
 function playBeep(kind) {
-  if (!appState.soundEnabled) return;
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!appState.audioCtx) appState.audioCtx = new AudioCtx();
-    const ctx = appState.audioCtx;
-    if (ctx.state === 'suspended') ctx.resume();
+  playSound(kind, getSoundProfile());
+}
 
-    let notes = [523, 659, 784];
-    let vol = 0.035;
-    if (kind === 'waiting') notes = [660, 880];
-    else if (kind === 'coin') notes = [988, 1319];
-    else if (kind === 'pingpong') {
-      notes = [740];
-      vol = 0.015;
-    } else if (kind === 'dream') {
-      notes = [440, 554, 659];
-      vol = 0.025;
-    }
-
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = kind === 'pingpong' || kind === 'dream' ? 'triangle' : 'square';
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + i * 0.075;
-      gain.gain.setValueAtTime(vol, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.07);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.075);
-    });
-  } catch {
-    // Ignore WebAudio restrictions
+function renderSoundButton() {
+  const prof = getSoundProfile();
+  const icon = SOUND_ICONS[prof] || '🔔';
+  const label = SOUND_LABELS[prof] || '🔔 Discreto';
+  if (els.hudSoundIcon) els.hudSoundIcon.textContent = icon;
+  else if (els.btnSound) els.btnSound.textContent = icon;
+  if (els.btnSound) {
+    els.btnSound.setAttribute('aria-pressed', prof !== 'mute' ? 'true' : 'false');
+    els.btnSound.title = `Perfil de som 8-bit: ${label} (clique para alternar 🔔 Discreto / 🔊 Completo / 🔇 Mudo)`;
   }
+  if (els.btnMiniSound) {
+    els.btnMiniSound.textContent = `${icon} Som`;
+  }
+  if (els.cfgSoundProfile && document.activeElement !== els.cfgSoundProfile) {
+    els.cfgSoundProfile.value = prof;
+  }
+}
+
+function applySoundProfile(profile, persist = true) {
+  const next = SOUND_ORDER.includes(profile) ? profile : 'subtle';
+  appState.soundProfile = next;
+  safeStorageSet('pixel-office-sound-v4', next);
+  renderSoundButton();
+  if (persist && !appState.demoMode) {
+    appState.lastServerSoundProfile = next;
+    void callMutation(
+      'update_office_prefs',
+      { soundProfile: next },
+      '/api/prefs',
+      { soundProfile: next }
+    );
+  }
+}
+
+function cycleSoundProfile() {
+  const idx = SOUND_ORDER.indexOf(getSoundProfile());
+  const next = SOUND_ORDER[(idx + 1) % SOUND_ORDER.length];
+  applySoundProfile(next, true);
+  if (next !== 'mute') playBeep('coin');
+}
+
+function applyMiniMode(enabled) {
+  appState.miniMode = Boolean(enabled);
+  document.body.classList.toggle('is-mini-mode', appState.miniMode);
+  if (els.miniControlBar) els.miniControlBar.hidden = !appState.miniMode;
+  renderer.fitToView();
 }
 
 function fireDesktopNotification(title, body, tag) {
@@ -440,19 +576,118 @@ function fireDesktopNotification(title, body, tag) {
 
 function setConnPill(text, statusClass) {
   if (els.connPillText) els.connPillText.textContent = text;
-  else els.connPill.textContent = text;
   els.connPill.className = `conn-pill ${statusClass}`;
+}
+
+function formatPomoMMSS(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function renderPomodoroButton() {
+  if (!els.btnPomodoro) return;
+  const labelEl = els.pomoLabel || els.btnPomodoro;
+  const remMs = Math.max(0, appState.pomoEndsAt - Date.now());
+  els.btnPomodoro.classList.toggle('is-focus', appState.pomoMode === 'focus');
+  els.btnPomodoro.classList.toggle('is-break', appState.pomoMode === 'break');
+  els.btnPomodoro.setAttribute('aria-pressed', appState.pomoMode !== 'off' ? 'true' : 'false');
+
+  if (appState.pomoMode === 'focus') {
+    labelEl.textContent = `⏱️ Foco ${formatPomoMMSS(remMs)}`;
+    els.btnPomodoro.title = 'Pomodoro em Foco (25m) — clique para iniciar ☕ Pausa 5m';
+  } else if (appState.pomoMode === 'break') {
+    labelEl.textContent = `☕ Pausa ${formatPomoMMSS(remMs)}`;
+    els.btnPomodoro.title = 'Pomodoro em Pausa (5m) — clique para desligar';
+  } else {
+    labelEl.textContent = '⏱️ Foco';
+    els.btnPomodoro.title = 'Iniciar Pomodoro: ⏱️ Foco 25m → ☕ Pausa 5m → Desligado';
+  }
+}
+
+function setPomodoroMode(nextMode, autoTriggered = false) {
+  const now = Date.now();
+  appState.pomoMode = nextMode;
+  if (nextMode === 'focus') {
+    appState.pomoEndsAt = now + 25 * 60 * 1000;
+    appState.pomoBreakToastUntil = 0;
+    playBeep('pomodoro');
+    appState.socialFeedItems.unshift({
+      ts: now,
+      source: 'antigravity',
+      label: 'Pomodoro · Foco',
+      state: 'coding',
+      message: '⏱️ Ciclo de Foco 25m iniciado no escritório!',
+    });
+  } else if (nextMode === 'break') {
+    appState.pomoEndsAt = now + 5 * 60 * 1000;
+    appState.pomoBreakToastUntil = now + 10000;
+    playBeep('coin');
+    appState.socialFeedItems.unshift({
+      ts: now,
+      source: 'antigravity',
+      label: 'Copa & Lounge',
+      state: 'idle',
+      message: autoTriggered
+        ? '☕ Foco 25m concluído! Pausa 5m sincronizada no escritório — hora do café!'
+        : '☕ Pausa 5m sincronizada no escritório! Hora de tomar um café na Copa.',
+    });
+    fireDesktopNotification(
+      '☕ Pausa 5m no Pixel Office',
+      'Hora de esticar as pernas e tomar um café com os avatares!',
+      'pomo-break'
+    );
+  } else {
+    appState.pomoEndsAt = 0;
+    appState.pomoBreakToastUntil = 0;
+    if (autoTriggered) {
+      playBeep('done');
+      appState.socialFeedItems.unshift({
+        ts: now,
+        source: 'antigravity',
+        label: 'Pomodoro',
+        state: 'done',
+        message: '⏱️ Pausa de 5m concluída! De volta ao ritmo normal.',
+      });
+    }
+  }
+  if (appState.socialFeedItems.length > 35) appState.socialFeedItems.length = 35;
+  renderPomodoroButton();
+  renderAll();
+}
+
+function cyclePomodoro() {
+  const next =
+    appState.pomoMode === 'off'
+      ? 'focus'
+      : appState.pomoMode === 'focus'
+        ? 'break'
+        : 'off';
+  setPomodoroMode(next, false);
 }
 
 function updateLiveTimers() {
   const now = Date.now();
-  for (const el of document.querySelectorAll('[data-shell-since]')) {
-    const since = Number(el.dataset.shellSince || 0);
-    if (since > 0) el.textContent = formatDurationMMSS(now - since);
+  for (const node of document.querySelectorAll('[data-shell-since]')) {
+    const since = Number(node.dataset.shellSince || 0);
+    if (since > 0) node.textContent = formatDurationMMSS(now - since);
   }
-  for (const el of document.querySelectorAll('[data-rel-ts]')) {
-    const ts = Number(el.dataset.relTs || 0);
-    if (ts > 0) el.textContent = formatRelativeTime(ts);
+  for (const node of document.querySelectorAll('[data-rel-ts]')) {
+    const ts = Number(node.dataset.relTs || 0);
+    if (ts > 0) node.textContent = formatRelativeTime(ts);
+  }
+  if (appState.pomoMode !== 'off') {
+    const remMs = appState.pomoEndsAt - now;
+    if (remMs <= 0) {
+      setPomodoroMode(appState.pomoMode === 'focus' ? 'break' : 'off', true);
+    } else {
+      renderPomodoroButton();
+    }
+  }
+  if (appState.pomoBreakToastUntil > 0 && now >= appState.pomoBreakToastUntil) {
+    appState.pomoBreakToastUntil = 0;
+    renderAttentionToast(getEffectiveSnapshot());
   }
 }
 
@@ -530,63 +765,7 @@ function buildReplaySnapshot(baseSnap, index) {
 function getEffectiveSnapshot() {
   let base = appState.demoMode
     ? createDemoSnapshot(Math.floor(Date.now() / 1000))
-    : appState.liveSnapshot || {
-        version: '4.0.0',
-        updatedAt: Date.now(),
-        bridgeUrl: BRIDGE_URL,
-        prefs: {
-          petType: 'cyberfox',
-          officeTheme: appState.officeTheme,
-          socialEnabled: true,
-          budgetAlertsEnabled: true,
-          customRooms: [],
-          roomOverrides: {},
-          avatarOverrides: {},
-          budgets: {
-            tokens5h: 6000000,
-            tokens24h: 15000000,
-            tokens7d: 80000000,
-            geminiMsgs24h: 100,
-            longTaskWarnSec: 180,
-          },
-          kanban: [],
-          extraRepoPaths: [],
-        },
-        stats: {
-          total: 0,
-          active: 0,
-          antigravityCount: 0,
-          geminiWebCount: 0,
-          totalInputTokens: 0,
-          totalOutputTokens: 0,
-          totalCacheTokens: 0,
-          totalToolCalls: 0,
-        },
-        analytics: {
-          window5h: { inputTokens: 0, cacheTokens: 0, outputTokens: 0, totalTokens: 0, toolCalls: 0, estimatedUsd: 0 },
-          window24h: { inputTokens: 0, cacheTokens: 0, outputTokens: 0, totalTokens: 0, toolCalls: 0, estimatedUsd: 0 },
-          window7d: { inputTokens: 0, cacheTokens: 0, outputTokens: 0, totalTokens: 0, toolCalls: 0, estimatedUsd: 0 },
-          reset5hInMs: 0,
-          reset7dInMs: 0,
-          byModel: [],
-          cacheSavingsPct: 0,
-          geminiMsgs24h: 0,
-          productivity: { activeMinutesToday: 0, idleMinutesToday: 0, categoryCounts: {} },
-        },
-        alerts: [],
-        progression: {
-          xp: 0,
-          level: 1,
-          prevLevelXp: 0,
-          nextLevelXp: 120,
-          unlockedFurniture: ['coffee', 'plant'],
-        },
-        projectsAndRepos: [],
-        rooms: [],
-        agents: [],
-        feed: [],
-        timeline: [],
-      };
+    : appState.liveSnapshot || EMPTY_SNAPSHOT;
 
   if (appState.demoMode && appState.demoDreamMap.size > 0) {
     const now = Date.now();
@@ -699,6 +878,12 @@ function renderTopHud(snap) {
     const r7 = snap.analytics?.reset7dInMs || 0;
     els.meterAg7dReset.textContent = r7 > 0 ? formatCountdownShort(r7) : '';
   }
+  if (els.meterAgBtn) {
+    const burnRate =
+      snap.analytics?.burnRatePerHour ?? Math.round((w5.totalTokens || 0) / 5);
+    const burnSuffix = burnRate > 0 ? ` · 🔥 ~${formatCompactTokens(burnRate)} tok/h` : '';
+    els.meterAgBtn.title = `Consumo 5h / 7d do Antigravity — clique para detalhes por modelo${burnSuffix}`;
+  }
   updateSegMeter(
     els.meterGem24hFill,
     els.meterGem24hPct,
@@ -782,38 +967,40 @@ function renderLeftSidebar(snap, force = false) {
     if (group.agents.length === 0 && !group.room.isCustom) continue;
     renderedCount += 1;
 
-    const card = document.createElement('div');
-    card.className = 'room-group-card';
+    const card = el('div', 'room-group-card');
 
-    const head = document.createElement('div');
-    head.className = 'room-group-head';
-    head.title = 'Clique para editar ou personalizar sala';
+    const head = el('div', 'room-group-head');
+    head.title = `Clique para centralizar câmera na sala ${group.room.name}`;
     head.addEventListener('click', () => {
-      if (group.room.kind !== 'github-hub') openRoomDialog(group.room);
+      renderer.centerOnRoom?.(group.room.id);
     });
 
-    const nameWrap = document.createElement('div');
-    nameWrap.className = 'room-group-name';
-    const rName = document.createElement('span');
-    rName.textContent = group.room.name;
-    const rCount = document.createElement('span');
-    rCount.className = 'room-count-pill';
-    rCount.textContent = String(group.agents.length);
-    nameWrap.append(rName, rCount);
+    const nameWrap = el('div', 'room-group-name');
+    nameWrap.append(
+      el('span', '', group.room.name),
+      el('span', 'room-count-pill', group.agents.length)
+    );
 
-    const badges = document.createElement('div');
-    badges.className = 'room-badges';
+    const badges = el('div', 'room-badges');
     if (group.agents.some((a) => a.source === 'antigravity')) {
-      const b = document.createElement('span');
-      b.className = 'micro-badge micro-ag';
-      b.textContent = 'AG';
-      badges.appendChild(b);
+      badges.appendChild(el('span', 'micro-badge micro-ag', 'AG'));
+    }
+    if (group.agents.some((a) => a.source === 'claude-code')) {
+      badges.appendChild(el('span', 'micro-badge micro-cc', 'CC'));
     }
     if (group.agents.some((a) => a.source === 'gemini-web')) {
-      const b = document.createElement('span');
-      b.className = 'micro-badge micro-gem';
-      b.textContent = 'G';
-      badges.appendChild(b);
+      badges.appendChild(el('span', 'micro-badge micro-gem', 'G'));
+    }
+    if (group.room.kind !== 'github-hub') {
+      const editBtn = el('button', 'room-edit-btn', '✎');
+      editBtn.type = 'button';
+      editBtn.title = `Editar ou personalizar sala ${group.room.name}`;
+      editBtn.setAttribute('aria-label', `Personalizar sala ${group.room.name}`);
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openRoomDialog(group.room);
+      });
+      badges.appendChild(editBtn);
     }
 
     head.append(nameWrap, badges);
@@ -875,8 +1062,10 @@ function renderLeftSidebar(snap, force = false) {
       nSpan.textContent = personality.displayName;
 
       const sTag = document.createElement('span');
-      sTag.className = `micro-badge ${agent.source === 'gemini-web' ? 'micro-gem' : 'micro-ag'}`;
-      sTag.textContent = agent.source === 'gemini-web' ? 'G' : 'AG';
+      const isCC = agent.source === 'claude-code';
+      const isGW = agent.source === 'gemini-web';
+      sTag.className = `micro-badge ${isGW ? 'micro-gem' : isCC ? 'micro-cc' : 'micro-ag'}`;
+      sTag.textContent = isGW ? 'G' : isCC ? 'CC' : 'AG';
 
       nWrap.append(nSpan, sTag);
 
@@ -1022,8 +1211,10 @@ function populateRightDrawer(agentId, snap, resetCustomForm = true) {
   }
 
   const isGem = agent.source === 'gemini-web';
+  const isClaude = agent.source === 'claude-code';
   const isChristmas = appState.officeTheme === 'christmas';
   const socialProf = socialEngine.getAgentSocialProfile(agent, snap.agents || []);
+  const touchedFiles = Array.isArray(agent.touchedFiles) ? agent.touchedFiles : [];
 
   const drawerSig = JSON.stringify([
     agent.id,
@@ -1044,6 +1235,7 @@ function populateRightDrawer(agentId, snap, resetCustomForm = true) {
     agent.toolCount,
     agent.recentTools?.length || 0,
     agent.recentTools?.[0]?.ts || 0,
+    touchedFiles.join('|'),
     socialProf.coins,
     socialProf.wins,
     socialProf.losses,
@@ -1062,9 +1254,9 @@ function populateRightDrawer(agentId, snap, resetCustomForm = true) {
   drawAvatarPortrait(els.drawerPortrait, agent, isChristmas);
   els.drawerName.textContent = socialProf.personality.displayName;
   els.drawerRolePill.textContent = 'Agente principal';
-  els.drawerSourceBadge.textContent = isGem ? 'Gemini Web' : 'Antigravity';
-  els.drawerSourceBadge.className = `source-tag ${isGem ? 'is-gem' : ''}`;
-  els.drawerModel.textContent = agent.model || (isGem ? 'Gemini Web' : '-');
+  els.drawerSourceBadge.textContent = isGem ? 'Gemini Web' : isClaude ? 'Claude Code' : 'Antigravity';
+  els.drawerSourceBadge.className = `source-tag ${isGem ? 'is-gem' : isClaude ? 'is-cc' : ''}`;
+  els.drawerModel.textContent = agent.model || (isGem ? 'Gemini Web' : isClaude ? 'Claude Code' : '-');
   els.drawerRoom.textContent = agent.room || '-';
   els.drawerPrompt.textContent =
     agent.lastUserInput || agent.errorMessage || agent.title || 'Sem prompt registrado ainda.';
@@ -1103,6 +1295,31 @@ function populateRightDrawer(agentId, snap, resetCustomForm = true) {
     els.drawerNowTool.textContent = socialProf.currentActivity || getAgentStatusLabel(agent);
     delete els.drawerNowAge.dataset.shellSince;
     els.drawerNowAge.textContent = '';
+  }
+
+  if (els.drawerFloorplanBlock && els.drawerFloorplanList) {
+    if (touchedFiles.length > 0) {
+      els.drawerFloorplanBlock.hidden = false;
+      if (els.drawerFloorplanCount) els.drawerFloorplanCount.textContent = String(touchedFiles.length);
+      els.drawerFloorplanList.replaceChildren();
+      for (const fp of touchedFiles.slice(0, 12)) {
+        const base = String(fp).split(/[/\\]/).pop() || fp;
+        const chip = el('button', 'floorplan-chip', `📄 ${base}`);
+        chip.type = 'button';
+        chip.title = `${fp} (clique para copiar caminho)`;
+        chip.addEventListener('click', () => {
+          navigator.clipboard?.writeText(String(fp)).catch(() => {});
+          chip.textContent = `✓ ${base}`;
+          setTimeout(() => {
+            chip.textContent = `📄 ${base}`;
+          }, 1200);
+        });
+        els.drawerFloorplanList.appendChild(chip);
+      }
+    } else {
+      els.drawerFloorplanBlock.hidden = true;
+      els.drawerFloorplanList.replaceChildren();
+    }
   }
 
   els.drawerTokensGrid.hidden = isGem;
@@ -1270,6 +1487,15 @@ function renderAttentionToast(snap) {
   });
 
   if (!waitingAgent) {
+    if (appState.pomoBreakToastUntil > Date.now()) {
+      appState.currentToastAgentId = '__pomo_break__';
+      appState.currentToastKey = '__pomo_break__';
+      els.attentionToastText.textContent =
+        '☕ Pausa 5m no escritório! Hora de tomar um café na Copa com os avatares.';
+      els.btnToastRespond.textContent = 'Ver Copa';
+      els.attentionToast.hidden = false;
+      return;
+    }
     els.attentionToast.hidden = true;
     appState.currentToastAgentId = null;
     appState.currentToastKey = null;
@@ -1284,6 +1510,7 @@ function renderAttentionToast(snap) {
     waitingAgent.toolSummary ||
     (waitingAgent.state === 'error' ? waitingAgent.errorMessage || 'erro na execução' : 'aprovar uma permissão');
   els.attentionToastText.textContent = `${name} precisa de você em ${waitingAgent.room}: ${action}`;
+  els.btnToastRespond.textContent = 'Responder';
   els.attentionToast.hidden = false;
 }
 
@@ -1312,6 +1539,98 @@ function buildDailyMarkdownLocal(snap) {
     }
   }
   return lines.join('\n');
+}
+
+function getTodayIsoDate() {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function buildObsidianMarkdownLocal(snap) {
+  const { analytics, progression, projectsAndRepos, agents, prefs } = snap;
+  const iso = getTodayIsoDate();
+  const w24 = analytics.window24h || {};
+  const w5 = analytics.window5h || {};
+  const lines = [
+    '---',
+    `date: "${iso}"`,
+    'tags:',
+    '  - pixel-office',
+    '  - daily',
+    `level: ${progression.level || 1}`,
+    `xp: ${progression.xp || 0}`,
+    `tokens_24h: ${w24.totalTokens || 0}`,
+    `cache_savings_pct: ${analytics.cacheSavingsPct || 0}`,
+    '---',
+    '',
+    `# Pixel Office — Diário de Bordo (${iso})`,
+    '',
+    `- **Nível:** Lv ${progression.level || 1} (${formatNumber(progression.xp)} XP)`,
+    `- **Burn Rate:** ~${formatCompactTokens(analytics.burnRatePerHour || Math.round((w5.totalTokens || 0) / 5))} tok/h`,
+    `- **Tokens 5h / 24h:** ${formatNumber(w5.totalTokens)} / ${formatNumber(w24.totalTokens)} (Cache: ${analytics.cacheSavingsPct || 0}% · ~$${(w24.estimatedUsd || 0).toFixed(2)})`,
+    '',
+    `## Sessões & Salas (${(agents || []).length})`,
+    ...(agents || []).map((a) => {
+      const files = (a.touchedFiles || []).map((f) => `\`${String(f).split(/[/\\]/).pop()}\``).join(', ');
+      return `- **${getAgentDisplayName(a)}** em [[${a.room || 'Escritório'}]] (${a.source} · \`${a.model || '-'}\`)${files ? ` — Floorplan: ${files}` : ''}`;
+    }),
+    '',
+    `## Repositórios & Projetos (${(projectsAndRepos || []).length})`,
+    ...(projectsAndRepos || []).map(
+      (r) => `- [[${r.name}]] (${r.githubSlug || r.kind}${r.branch ? ` · \`${r.branch}\`` : ''}${r.dirtyCount ? ` · ${r.dirtyCount} mod.` : ' · LIMPO'})`
+    ),
+  ];
+  if ((prefs?.kanban || []).length > 0) {
+    lines.push('', '## Kanban');
+    for (const k of prefs.kanban) {
+      lines.push(`- [${k.status === 'done' ? 'x' : ' '}] [[${k.room || 'Geral'}]] — ${k.title} (${k.status})`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function buildEffectiveHtmlLocal(snap) {
+  const { analytics, progression, projectsAndRepos, agents, prefs } = snap;
+  const iso = getTodayIsoDate();
+  const w24 = analytics.window24h || {};
+  const w5 = analytics.window5h || {};
+  const cats = analytics.productivity?.categoryCounts || {};
+  const catEntries = [
+    ['Coding', cats.coding || 0, '#57c1ff'],
+    ['Reading', cats.reading || 0, '#00d992'],
+    ['Terminal', cats.terminal || 0, '#a855f7'],
+    ['Thinking', cats.thinking || 0, '#5e6ad2'],
+    ['Subagents', cats.subagents || 0, '#fb923c'],
+  ];
+  const maxCat = Math.max(1, ...catEntries.map((c) => c[1]));
+  const barsSvg = catEntries
+    .map(([lbl, val, col], idx) => {
+      const y = 16 + idx * 28;
+      const w = Math.max(6, Math.round((val / maxCat) * 320));
+      return `<g transform="translate(0,${y})"><text x="0" y="13" fill="#d0d6e0" font-size="12" font-family="sans-serif">${lbl}</text><rect x="85" y="2" width="${w}" height="14" rx="4" fill="${col}"/><text x="${93 + w}" y="13" fill="#f7f8f8" font-size="11" font-family="monospace">${val}</text></g>`;
+    })
+    .join('');
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/><title>Pixel Office v4.1 · Relatório ${iso}</title><style>body{margin:0;padding:28px;background:#07080a;color:#f7f8f8;font-family:Inter,system-ui,sans-serif}h1{margin:0 0 6px;font-size:22px}h2{font-size:15px;color:#d0d6e0;margin:22px 0 10px}.sub{color:#8a8f98;font-size:13px;margin-bottom:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.card{background:#141516;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:14px}.card span{color:#8a8f98;font-size:12px;display:block}.card strong{font-size:18px;margin-top:4px;display:block;color:#00d992}ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}li{background:#141516;border:1px solid rgba(255,255,255,0.09);border-radius:8px;padding:10px 12px;font-size:13px}</style></head><body><h1>Pixel Office v4.1 — Relatório Interativo</h1><div class="sub">Gerado em ${iso} · Lv ${progression.level || 1} (${formatNumber(progression.xp)} XP)</div><div class="grid"><div class="card"><span>Tokens (5h / 24h)</span><strong>${formatCompactTokens(w5.totalTokens || 0)} / ${formatCompactTokens(w24.totalTokens || 0)}</strong></div><div class="card"><span>Economia de Cache</span><strong>${analytics.cacheSavingsPct || 0}%</strong></div><div class="card"><span>Burn Rate</span><strong>~${formatCompactTokens(analytics.burnRatePerHour || Math.round((w5.totalTokens || 0) / 5))} tok/h</strong></div><div class="card"><span>Custo Estimado 24h</span><strong>~$${(w24.estimatedUsd || 0).toFixed(2)}</strong></div></div><h2>Distribuição de Ferramentas (SVG)</h2><div class="card"><svg width="460" height="156" viewBox="0 0 460 156">${barsSvg}</svg></div><h2>Sessões (${(agents || []).length})</h2><ul>${(agents || []).map((a) => `<li><strong>${esc(getAgentDisplayName(a))}</strong> · ${esc(a.room)} (${esc(a.source)}) — ${esc(a.title)}</li>`).join('')}</ul><h2>Kanban (${(prefs?.kanban || []).length})</h2><ul>${(prefs?.kanban || []).map((k) => `<li>[${k.status === 'done' ? '✓' : '•'}] <strong>${esc(k.title)}</strong> (${esc(k.room || 'Geral')} · ${esc(k.status)})</li>`).join('')}</ul></body></html>`;
+}
+
+function downloadTextFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+  try {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch {
+    // ignore download errors in restricted webviews
+  }
 }
 
 function renderUsageTab(snap) {
@@ -1375,6 +1694,35 @@ function renderUsageTab(snap) {
   note.className = 'helper-note';
   note.textContent = `Economia de Cache (24h): ${analytics.cacheSavingsPct || 0}% · Estimativa 24h: ~\$${(analytics.window24h?.estimatedUsd || 0).toFixed(2)} USD`;
   budgetBox.appendChild(note);
+
+  const burnBox = makeBox('🔥 Ritmo de Consumo (Burn Rate & Previsão)');
+  const burnGrid = el('div', 'metric-grid');
+  const burnRate =
+    analytics.burnRatePerHour ?? Math.round((analytics.window5h?.totalTokens || 0) / 5);
+  const ex5h = Number(analytics.estimatedExhaust5hMs || 0);
+  const ex24h = Number(analytics.estimatedExhaust24hMs || 0);
+  const burnKvs = [
+    ['Ritmo Atual (tokens/hora)', `🔥 ~${formatCompactTokens(burnRate)} tok/h`],
+    [
+      'Previsão Teto 5h',
+      ex5h > 0 && ex5h < 5 * 3600000
+        ? `Atinge em ${formatCountdownShort(ex5h)}`
+        : 'Ritmo seguro — dentro da cota',
+    ],
+    [
+      'Previsão Teto 24h',
+      ex24h > 0 && ex24h < 24 * 3600000
+        ? `Atinge em ${formatCountdownShort(ex24h)}`
+        : 'Ritmo seguro — dentro da cota',
+    ],
+    ['Custo Estimado (5h / 24h)', `~\$${(analytics.window5h?.estimatedUsd || 0).toFixed(2)} / ~\$${(analytics.window24h?.estimatedUsd || 0).toFixed(2)}`],
+  ];
+  for (const [k, v] of burnKvs) {
+    const kv = el('div', 'metric-kv');
+    kv.append(el('span', '', k), el('strong', '', v));
+    burnGrid.appendChild(kv);
+  }
+  burnBox.appendChild(burnGrid);
 
   const modelBox = makeBox('Consumo por Modelo (24h / 7d)');
   const models = Array.isArray(analytics.byModel) ? analytics.byModel : [];
@@ -1488,6 +1836,87 @@ function renderUsageTab(snap) {
     }
   });
 
+  const btnObsidian = el('button', 'pill-btn', '📥 Obsidian (.md)');
+  btnObsidian.type = 'button';
+  btnObsidian.title = 'Baixar e copiar diário em Markdown com YAML frontmatter e [[wikilinks]]';
+  btnObsidian.addEventListener('click', async () => {
+    let md = '';
+    if (!appState.demoMode && !appState.mcpApp) {
+      try {
+        const res = await fetch(`${getBaseUrl()}/api/daily-report?format=obsidian`);
+        const data = await res.json();
+        if (data?.markdown) md = data.markdown;
+      } catch {
+        // fallback local
+      }
+    }
+    if (!md) md = buildObsidianMarkdownLocal(snap);
+    downloadTextFile(`Pixel-Office-${getTodayIsoDate()}.md`, md, 'text/markdown;charset=utf-8');
+    try {
+      await navigator.clipboard.writeText(md);
+      reportMsg.textContent = 'Obsidian (.md) baixado e copiado!';
+    } catch {
+      reportMsg.textContent = 'Obsidian (.md) baixado!';
+    }
+  });
+
+  const btnHtmlReport = el('button', 'pill-btn', '🌐 Relatório (.html)');
+  btnHtmlReport.type = 'button';
+  btnHtmlReport.title = 'Baixar relatório HTML interativo standalone com gráfico SVG';
+  btnHtmlReport.addEventListener('click', async () => {
+    let html = '';
+    if (!appState.demoMode && !appState.mcpApp) {
+      try {
+        const res = await fetch(`${getBaseUrl()}/api/daily-report?format=html`);
+        const textOrJson = await res.text();
+        if (textOrJson.trim().startsWith('<')) {
+          html = textOrJson;
+        } else {
+          const parsed = JSON.parse(textOrJson);
+          if (parsed?.html) html = parsed.html;
+        }
+      } catch {
+        // fallback local
+      }
+    }
+    if (!html) html = buildEffectiveHtmlLocal(snap);
+    downloadTextFile(`Pixel-Office-${getTodayIsoDate()}.html`, html, 'text/html;charset=utf-8');
+    reportMsg.textContent = 'Relatório (.html) baixado!';
+  });
+
+  const btnSaveVault = el('button', 'pill-btn', '📂 Salvar no Cofre');
+  btnSaveVault.type = 'button';
+  btnSaveVault.title = 'Salvar nota diária diretamente na pasta do Cofre Obsidian configurado';
+  btnSaveVault.addEventListener('click', async () => {
+    if (!snap.prefs?.obsidianVaultPath && !appState.demoMode) {
+      els.toolsDialog.close();
+      openSettingsDialog();
+      els.cfgObsidianVault?.focus();
+      return;
+    }
+    if (appState.demoMode) {
+      reportMsg.textContent = 'Demo: salvo em ~/ObsidianVault/Pixel-Office-' + getTodayIsoDate() + '.md!';
+      playBeep('coin');
+      return;
+    }
+    try {
+      const res = await fetch(`${getBaseUrl()}/api/export/obsidian`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (data?.ok) {
+        reportMsg.textContent = `Salvo no cofre: ${data.filePath}`;
+        playBeep('coin');
+      } else {
+        reportMsg.textContent = data?.error || 'Configure a pasta do Cofre Obsidian em Configurações.';
+      }
+    } catch {
+      reportMsg.textContent = 'Erro ao salvar no Cofre Obsidian.';
+    }
+  });
+
   const btnLimits = document.createElement('button');
   btnLimits.type = 'button';
   btnLimits.className = 'pill-btn';
@@ -1497,8 +1926,8 @@ function renderUsageTab(snap) {
     openSettingsDialog();
   });
 
-  actionsRow.append(btnReport, btnLimits, reportMsg);
-  els.usageSummary.append(budgetBox, modelBox, prodBox, alertsBox, actionsRow);
+  actionsRow.append(btnReport, btnObsidian, btnHtmlReport, btnSaveVault, btnLimits, reportMsg);
+  els.usageSummary.append(budgetBox, burnBox, modelBox, prodBox, alertsBox, actionsRow);
 }
 
 function renderReposTab(snap) {
@@ -1601,7 +2030,7 @@ function renderKanbanTab(snap) {
         btnMove.textContent = col.key === 'done' ? '↺' : '→';
         btnMove.addEventListener('click', () => {
           void callMutation(
-            'manage_kanban',
+            'manage_office_kanban',
             { action: 'move', id: item.id, status: nextStatus },
             '/api/kanban',
             { action: 'move', id: item.id, status: nextStatus }
@@ -1615,7 +2044,7 @@ function renderKanbanTab(snap) {
         btnDel.textContent = '×';
         btnDel.addEventListener('click', () => {
           void callMutation(
-            'manage_kanban',
+            'manage_office_kanban',
             { action: 'delete', id: item.id },
             '/api/kanban',
             { action: 'delete', id: item.id }
@@ -1660,12 +2089,81 @@ function renderReplayTab(snap) {
     els.replayBannerText.textContent = `Replay (${appState.replayIndex + 1}/${timeline.length}) · ${formatClock(curr.ts)}`;
   }
 
+  if (els.replayMarkers) {
+    els.replayMarkers.replaceChildren();
+    const keyMarkers = [];
+    timeline.forEach((ev, idx) => {
+      const isFileEdit = /write_file|edit_file/i.test(ev.toolName || '');
+      const isKeyState = ['waiting', 'error', 'subagents', 'done'].includes(ev.state);
+      if (!isFileEdit && !isKeyState) return;
+      const icon =
+        ev.state === 'waiting' || ev.state === 'error'
+          ? '✋'
+          : isFileEdit
+            ? '📝'
+            : ev.state === 'subagents'
+              ? '👥'
+              : '✅';
+      const kindClass =
+        ev.state === 'waiting' || ev.state === 'error'
+          ? 'mk-waiting'
+          : isFileEdit
+            ? 'mk-file'
+            : ev.state === 'done'
+              ? 'mk-done'
+              : '';
+      const shortTarget = (ev.summary || ev.toolName || ev.state || '').slice(0, 22);
+      keyMarkers.push({
+        idx,
+        ev,
+        icon,
+        kindClass,
+        label: `${icon} ${formatClock(ev.ts)} · ${ev.agentTitle || ev.room}: ${shortTarget}`,
+      });
+    });
+
+    for (const mk of keyMarkers.slice(-10)) {
+      const btn = el(
+        'button',
+        `replay-marker-pill ${mk.kindClass}${appState.replayActive && appState.replayIndex === mk.idx ? ' is-active' : ''}`,
+        mk.label
+      );
+      btn.type = 'button';
+      btn.title = `Pular para marco #${mk.idx + 1} (${formatClock(mk.ev.ts)})`;
+      btn.addEventListener('click', () => {
+        if (appState.replayTimer) {
+          clearInterval(appState.replayTimer);
+          appState.replayTimer = null;
+          appState.replayPlaying = false;
+        }
+        appState.replayActive = true;
+        appState.replayIndex = mk.idx;
+        els.replaySlider.value = String(mk.idx);
+        renderAll();
+      });
+      els.replayMarkers.appendChild(btn);
+    }
+  }
+
   els.replayEventsList.replaceChildren();
-  const visible = timeline.slice(Math.max(0, appState.replayIndex - 8), appState.replayIndex + 1).reverse();
-  for (const ev of visible) {
+  const startIdx = Math.max(0, appState.replayIndex - 8);
+  const visible = timeline
+    .slice(startIdx, appState.replayIndex + 1)
+    .map((ev, offset) => ({ ev, idx: startIdx + offset }))
+    .reverse();
+  for (const { ev, idx } of visible) {
     const li = document.createElement('li');
     li.className = 'replay-item';
-    li.textContent = `${formatClock(ev.ts)} · ${ev.agentTitle || ev.room} (${ev.state}) — ${ev.summary || ev.toolName || ''}`;
+    li.style.cursor = 'pointer';
+    const isFileTool = /write_file|edit_file/i.test(ev.toolName || '');
+    const fileBadge = isFileTool && ev.summary ? ` [📄 ${ev.summary}]` : '';
+    li.textContent = `${formatClock(ev.ts)} · ${ev.agentTitle || ev.room} (${ev.state}) — ${ev.summary || ev.toolName || ''}${fileBadge}`;
+    li.addEventListener('click', () => {
+      appState.replayActive = true;
+      appState.replayIndex = idx;
+      els.replaySlider.value = String(idx);
+      renderAll();
+    });
     els.replayEventsList.appendChild(li);
   }
 }
@@ -1680,7 +2178,9 @@ function renderAll() {
       els.alertBanner.hidden = true;
     } else {
       els.alertBanner.hidden = false;
+      els.alertBanner.title = alertText;
       els.alertBannerText.textContent = alertText;
+      els.alertBannerText.title = alertText;
     }
   } else {
     appState.dismissedAlertSig = '';
@@ -1743,6 +2243,13 @@ function handleIncomingSnapshot(snapshot) {
             `${a.room} está aguardando sua resposta/permissão.`,
             `wait-${a.id}`
           );
+        } else if (a.state === 'error') {
+          playBeep('error');
+          fireDesktopNotification(
+            `Erro: ${who}`,
+            a.errorMessage || `${a.room} encontrou um erro.`,
+            `err-${a.id}`
+          );
         } else if (a.state === 'done') {
           playBeep('done');
           fireDesktopNotification(
@@ -1757,6 +2264,12 @@ function handleIncomingSnapshot(snapshot) {
       appState.prevAgentStates.set(a.id, a.state);
     }
 
+    const newLevel = Number(snapshot.progression?.level || 1);
+    if (appState.prevLevel > 0 && newLevel > appState.prevLevel) {
+      playBeep('levelup');
+    }
+    appState.prevLevel = newLevel;
+
     for (const al of snapshot.alerts || []) {
       if (!appState.firedAlertIds.has(al.id)) {
         appState.firedAlertIds.add(al.id);
@@ -1769,6 +2282,12 @@ function handleIncomingSnapshot(snapshot) {
   if (serverTheme && serverTheme !== appState.lastServerTheme) {
     appState.lastServerTheme = serverTheme;
     applyOfficeTheme(serverTheme, false);
+  }
+
+  const serverSound = snapshot.prefs?.soundProfile;
+  if (serverSound && serverSound !== appState.lastServerSoundProfile) {
+    appState.lastServerSoundProfile = serverSound;
+    applySoundProfile(serverSound, false);
   }
 
   appState.liveSnapshot = snapshot;
@@ -1831,19 +2350,53 @@ function openRoomDialog(existingRoom = null) {
   if (!els.roomDialog.open) els.roomDialog.showModal();
 }
 
+function updateLanUrlPreview(snap, lanEnabled, lanPin) {
+  if (!els.cfgLanUrlPreview) return;
+  if (!lanEnabled) {
+    els.cfgLanUrlPreview.textContent = 'URL LAN (/mini): desativado (apenas 127.0.0.1)';
+    return;
+  }
+  const baseLan = snap?.lanUrl || `${getBaseUrl()}/mini`;
+  const cleanBase = baseLan.replace(/\?.*$/, '');
+  const pin = String(lanPin || '4748').trim() || '4748';
+  els.cfgLanUrlPreview.textContent = `URL Mobile / LAN (/mini): ${cleanBase}?pin=${pin}`;
+}
+
 function openSettingsDialog() {
-  const prefs = getEffectiveSnapshot().prefs || {};
+  const snap = getEffectiveSnapshot();
+  const prefs = snap.prefs || {};
   const b = prefs.budgets || {};
   els.cfgTheme.value = prefs.officeTheme || appState.officeTheme || 'auto';
   els.cfgSocialEnabled.checked = prefs.socialEnabled !== false;
   if (els.cfgBudgetAlerts) els.cfgBudgetAlerts.checked = prefs.budgetAlertsEnabled !== false;
+  if (els.cfgSoundProfile) els.cfgSoundProfile.value = prefs.soundProfile || getSoundProfile();
   els.cfgPetType.value = prefs.petType || 'cyberfox';
+  if (els.cfgLanEnabled) els.cfgLanEnabled.checked = Boolean(prefs.lanEnabled);
+  if (els.cfgLanPin) els.cfgLanPin.value = String(prefs.lanPin || '4748');
+  if (els.cfgPushWebhook) els.cfgPushWebhook.value = String(prefs.pushWebhookUrl || '');
+  if (els.cfgObsidianVault) els.cfgObsidianVault.value = String(prefs.obsidianVaultPath || '');
+  updateLanUrlPreview(snap, Boolean(prefs.lanEnabled), prefs.lanPin || '4748');
   els.cfgTok5h.value = String(b.tokens5h ?? 6000000);
   els.cfgTok24h.value = String(b.tokens24h ?? 15000000);
   els.cfgTok7d.value = String(b.tokens7d ?? 80000000);
   els.cfgGem24h.value = String(b.geminiMsgs24h ?? 100);
   els.cfgLongSec.value = String(b.longTaskWarnSec ?? 180);
   if (!els.settingsDialog.open) els.settingsDialog.showModal();
+}
+
+function buildDemoDiffText(repo) {
+  if (!repo.dirtyCount || repo.dirtyCount <= 0) {
+    return 'Árvore de trabalho limpa (0 alterações pendentes).';
+  }
+  return [
+    ` M src/ui/app.js`,
+    ` M src/ui/office-canvas.js`,
+    repo.dirtyCount > 2 ? ` M src/store.mjs` : null,
+    '',
+    ` ${repo.dirtyCount} file(s) changed, +${repo.dirtyCount * 24} insertions(+), -${repo.dirtyCount * 7} deletions(-)`,
+  ]
+    .filter((x) => x !== null)
+    .join('\n');
 }
 
 function openRepoInspector(repo) {
@@ -1869,6 +2422,36 @@ function openRepoInspector(repo) {
     els.repoCommitBlock.hidden = true;
   }
 
+  if (els.repoDlgDifftour) {
+    if (els.repoDlgDiffMeta) {
+      els.repoDlgDiffMeta.textContent =
+        repo.dirtyCount > 0 ? `IMPACTO · ${repo.dirtyCount} arq` : 'LIMPO';
+    }
+    if (appState.demoMode || !repo.path) {
+      els.repoDlgDifftour.textContent = buildDemoDiffText(repo);
+    } else {
+      els.repoDlgDifftour.textContent = 'Carregando git status & diff --stat…';
+      fetch(`${getBaseUrl()}/api/repo-diff?path=${encodeURIComponent(repo.path)}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (!data?.ok) {
+            els.repoDlgDifftour.textContent = buildDemoDiffText(repo);
+            return;
+          }
+          const statusBlock = Array.isArray(data.statusLines)
+            ? data.statusLines.join('\n')
+            : String(data.statusLines || '').trim();
+          const statBlock = String(data.diffStat || '').trim();
+          const combined = [statusBlock, statBlock].filter(Boolean).join('\n\n');
+          els.repoDlgDifftour.textContent =
+            combined || 'Árvore de trabalho limpa (0 alterações pendentes).';
+        })
+        .catch(() => {
+          els.repoDlgDifftour.textContent = buildDemoDiffText(repo);
+        });
+    }
+  }
+
   appState.selectedRepoUrl = repo.githubUrl || '';
   els.repoGithubBlock.hidden = !repo.githubUrl;
   els.repoDlgSlug.textContent = repo.githubSlug || '';
@@ -1886,6 +2469,20 @@ async function openExternalUrl(url) {
     }
   }
   window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function triggerDailyStandup() {
+  renderer.triggerStandup?.();
+  playBeep('standup');
+  appState.socialFeedItems.unshift({
+    ts: Date.now(),
+    source: 'antigravity',
+    label: 'Lounge · Standup',
+    state: 'subagents',
+    message: '📣 Reunião Daily Standup iniciada no Lounge!',
+  });
+  if (appState.socialFeedItems.length > 35) appState.socialFeedItems.length = 35;
+  renderAll();
 }
 
 function triggerDreamConsolidation(agentId = null) {
@@ -2019,6 +2616,41 @@ function setupControls() {
   const savedTheme = safeStorageGet('pixel-office-theme-v3', 'auto');
   applyOfficeTheme(savedTheme, false);
 
+  const savedSound = safeStorageGet('pixel-office-sound-v4', 'subtle');
+  applySoundProfile(savedSound, false);
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialMini =
+    window.location.pathname === '/mini' ||
+    window.location.pathname.endsWith('/mini') ||
+    urlParams.get('mini') === '1';
+  if (initialMini) {
+    applyMiniMode(true);
+  }
+
+  els.btnMiniStandup?.addEventListener('click', triggerDailyStandup);
+  els.btnMiniPomodoro?.addEventListener('click', cyclePomodoro);
+  els.btnMiniDream?.addEventListener('click', () => triggerDreamConsolidation(null));
+  els.btnMiniSound?.addEventListener('click', cycleSoundProfile);
+  els.btnMiniFull?.addEventListener('click', () => {
+    if (window.location.pathname.endsWith('/mini')) {
+      window.location.href = '/';
+      return;
+    }
+    applyMiniMode(false);
+  });
+
+  els.cfgLanEnabled?.addEventListener('change', () => {
+    updateLanUrlPreview(getEffectiveSnapshot(), Boolean(els.cfgLanEnabled.checked), els.cfgLanPin?.value);
+  });
+  els.cfgLanPin?.addEventListener('input', () => {
+    updateLanUrlPreview(getEffectiveSnapshot(), Boolean(els.cfgLanEnabled?.checked), els.cfgLanPin.value);
+  });
+  els.cfgSoundProfile?.addEventListener('change', () => {
+    applySoundProfile(els.cfgSoundProfile.value, true);
+    if (els.cfgSoundProfile.value !== 'mute') playBeep('coin');
+  });
+
   if (window.innerWidth < 880) {
     document.body.classList.add('sidebar-collapsed');
     els.btnToggleSidebar.setAttribute('aria-expanded', 'false');
@@ -2069,6 +2701,8 @@ function setupControls() {
 
   els.btnAddRoom.addEventListener('click', () => openRoomDialog(null));
   els.btnDream.addEventListener('click', () => triggerDreamConsolidation(null));
+  els.btnPomodoro?.addEventListener('click', cyclePomodoro);
+  els.btnStandup?.addEventListener('click', triggerDailyStandup);
   els.btnTools.addEventListener('click', () => openToolsDialog('usage'));
   els.meterAgBtn.addEventListener('click', () => openToolsDialog('usage'));
   els.meterGemBtn.addEventListener('click', () => openToolsDialog('usage'));
@@ -2078,7 +2712,9 @@ function setupControls() {
     if (!els.helpDialog.open) els.helpDialog.showModal();
   });
 
-  els.btnDismissAlert?.addEventListener('click', () => {
+  els.alertBannerText?.addEventListener('click', () => openToolsDialog('usage'));
+  els.btnDismissAlert?.addEventListener('click', (e) => {
+    e.stopPropagation();
     appState.dismissedAlertSig = els.alertBannerText?.textContent || '';
     if (els.alertBanner) els.alertBanner.hidden = true;
   });
@@ -2137,13 +2773,7 @@ function setupControls() {
   };
   els.btnNotif.addEventListener('click', () => void toggleNotifications());
 
-  const toggleSound = () => {
-    appState.soundEnabled = !appState.soundEnabled;
-    els.btnSound.setAttribute('aria-pressed', appState.soundEnabled ? 'true' : 'false');
-    els.btnSound.textContent = appState.soundEnabled ? 'Sons 8-bit: On' : 'Sons 8-bit: Off';
-    if (appState.soundEnabled) playBeep('done');
-  };
-  els.btnSound.addEventListener('click', toggleSound);
+  els.btnSound?.addEventListener('click', cycleSoundProfile);
 
   const toggleDemo = () => {
     appState.demoMode = !appState.demoMode;
@@ -2197,12 +2827,15 @@ function setupControls() {
       { id: 'tab-kanban', title: 'Quadro Kanban do escritório', sub: 'Tarefas A fazer / Fazendo / Concluído', shortcut: '', run: () => openToolsDialog('kanban') },
       { id: 'tab-replay', title: 'Replay Temporal (24h)', sub: 'Reproduzir atividade das últimas 24 horas', shortcut: '', run: () => openToolsDialog('replay') },
       { id: 'dream-now', title: 'Reconsolidar memórias agora (Sonhando)', sub: 'Compactar contexto e arquivar obsoletos', shortcut: '', run: () => triggerDreamConsolidation(null) },
+      { id: 'daily-standup', title: '📣 Iniciar Reunião Daily Standup', sub: 'Reunir avatares em semicírculo no Lounge com resumo e +🪙5', shortcut: '', run: triggerDailyStandup },
+      { id: 'pomodoro-cycle', title: 'Ciclar Timer Pomodoro (⏱️ Foco 25m / ☕ Pausa 5m)', sub: `Estado atual: ${appState.pomoMode === 'focus' ? 'Foco 25m' : appState.pomoMode === 'break' ? 'Pausa 5m' : 'Desligado'}`, shortcut: '', run: cyclePomodoro },
       { id: 'settings', title: 'Configurações, Limites reais & Mascote', sub: 'Presets de orçamento, alertas e tema', shortcut: '', run: openSettingsDialog },
       { id: 'minipet', title: 'Abrir Mini-Pet flutuante', sub: 'Janela compacta Always-on-Top / PiP', shortcut: '', run: () => void openMiniPet() },
       { id: 'gemini-ext', title: 'Conectar extensão Gemini Web', sub: 'Monitorar abas e turnos do Gemini', shortcut: '', run: openGeminiGuide },
       { id: 'toggle-demo', title: appState.demoMode ? 'Desativar Simulação / Demo v4' : 'Ativar Simulação / Demo v4', sub: 'Alternar entre escritório real e simulação', shortcut: '', run: toggleDemo },
-      { id: 'cycle-theme', title: `Ciclar tema visual (${appState.officeTheme})`, sub: 'Auto / Dia / Noite / Natal', shortcut: '', run: () => els.themePill?.click() },
-      { id: 'toggle-sound', title: appState.soundEnabled ? 'Desativar Sons 8-bit' : 'Ativar Sons 8-bit', sub: 'Audio feedback discreto', shortcut: '', run: toggleSound },
+      { id: 'cycle-theme', title: `Ciclar tema visual (${appState.officeTheme})`, sub: 'Auto / Dia / Noite / Cyber / Natal', shortcut: '', run: () => els.themePill?.click() },
+      { id: 'toggle-sound', title: `Ciclar Perfil de Som 8-bit (${SOUND_LABELS[getSoundProfile()]})`, sub: 'Earshot: 🔔 Discreto → 🔊 Completo → 🔇 Mudo', shortcut: '', run: cycleSoundProfile },
+      { id: 'toggle-mini', title: appState.miniMode ? 'Sair do Modo /mini (Painel Completo)' : 'Ativar Modo /mini (PhonyBox Touch Dashboard)', sub: 'Canvas tela cheia com barra touch rápida', shortcut: '', run: () => applyMiniMode(!appState.miniMode) },
       { id: 'toggle-notif', title: appState.notifEnabled ? 'Desativar Notificações Windows' : 'Ativar Notificações Windows', sub: 'Alertar quando um agente pedir você', shortcut: '', run: () => void toggleNotifications() },
       { id: 'fit-view', title: 'Enquadrar campus inteiro', sub: 'Centralizar mapa e ajustar zoom', shortcut: '0', run: () => renderer.fitToView() },
       { id: 'toggle-sidebar', title: 'Alternar barra lateral do Escritório', sub: 'Mostrar ou recolher lista de agentes', shortcut: '[', run: toggleSidebar },
@@ -2227,13 +2860,58 @@ function setupControls() {
         run: () => void callMutation('clear_offline_agents', {}, '/api/clear-offline', {}),
       });
     }
-    for (const a of (snap.agents || []).slice(0, 16)) {
+    for (const r of snap.rooms || []) {
+      items.push({
+        id: `focus-room-${r.id}`,
+        title: `Focar sala: ${r.name}`,
+        sub: r.kind === 'github-hub' ? 'Centralizar câmera em GitHub & Projetos' : 'Centralizar câmera nesta sala do campus',
+        shortcut: '',
+        run: () => renderer.centerOnRoom?.(r.id),
+      });
+    }
+    for (const cr of COMMON_FOCUS_ROOMS) {
+      items.push({
+        id: `focus-room-${cr.id}`,
+        title: `Focar sala: ${cr.name}`,
+        sub: cr.sub,
+        shortcut: '',
+        run: () => renderer.centerOnRoom?.(cr.id),
+      });
+    }
+    const seenAgentIds = new Set();
+    for (const a of snap.agents || []) {
+      seenAgentIds.add(a.id);
+      const filesTxt = (a.touchedFiles || [])
+        .slice(0, 4)
+        .map((f) => String(f).split(/[/\\]/).pop())
+        .join(', ');
       items.push({
         id: `agent-${a.id}`,
-        title: `Focar avatar: ${getAgentDisplayName(a)}`,
-        sub: `${a.room || 'Escritório'} · ${getAgentStatusLabel(a)}`,
+        title: `Wake / Sessão: ${getAgentDisplayName(a)} (${a.title || a.room || 'Sessão'})`,
+        sub: `${a.room || 'Escritório'} · ${a.source} · ${a.model || '-'} · ${getAgentStatusLabel(a)}${filesTxt ? ` · 📄 ${filesTxt}` : ''}`,
         shortcut: '',
         run: () => selectAgent(a.id, { centerCamera: true }),
+      });
+    }
+    const recentTimeline = (snap.timeline || []).slice(-24).reverse();
+    const seenTimelineKeys = new Set();
+    for (let i = 0; i < recentTimeline.length; i += 1) {
+      const ev = recentTimeline[i];
+      const key = `${ev.agentId || ev.agentTitle}:${ev.toolName || ev.state}:${ev.summary || ''}`;
+      if (seenTimelineKeys.has(key)) continue;
+      seenTimelineKeys.add(key);
+      items.push({
+        id: `wake-ev-${i}-${ev.ts}`,
+        title: `Wake Histórico: ${ev.agentTitle || ev.room || 'Sessão'} — ${ev.summary || ev.toolName || ev.state}`,
+        sub: `${formatClock(ev.ts)} · Sala: ${ev.room || 'Escritório'} · ${ev.source || 'antigravity'}`,
+        shortcut: '',
+        run: () => {
+          if (ev.agentId && seenAgentIds.has(ev.agentId)) {
+            selectAgent(ev.agentId, { centerCamera: true });
+          } else {
+            openToolsDialog('replay');
+          }
+        },
       });
     }
     return items;
@@ -2346,11 +3024,22 @@ function setupControls() {
   });
 
   els.btnToastRespond.addEventListener('click', () => {
+    if (appState.currentToastAgentId === '__pomo_break__') {
+      appState.pomoBreakToastUntil = 0;
+      els.attentionToast.hidden = true;
+      renderer.centerOnRoom?.('common:copa');
+      return;
+    }
     if (appState.currentToastAgentId) {
       selectAgent(appState.currentToastAgentId, { centerCamera: true });
     }
   });
   els.btnToastDismiss.addEventListener('click', () => {
+    if (appState.currentToastKey === '__pomo_break__') {
+      appState.pomoBreakToastUntil = 0;
+      els.attentionToast.hidden = true;
+      return;
+    }
     if (appState.currentToastKey) {
       appState.dismissedWaitingKeys.add(appState.currentToastKey);
       els.attentionToast.hidden = true;
@@ -2382,8 +3071,8 @@ function setupControls() {
     const room = els.kanbanRoomInput.value.trim() || 'Geral';
     if (!title) return;
     await callMutation(
-      'manage_kanban',
-      { action: 'create', title, room, status: 'todo' },
+      'manage_office_kanban',
+      { action: 'add', title, room, status: 'todo' },
       '/api/kanban',
       { action: 'create', title, room, status: 'todo' }
     );
@@ -2547,16 +3236,25 @@ function setupControls() {
     e.preventDefault();
     const selectedTheme = els.cfgTheme.value || 'auto';
     applyOfficeTheme(selectedTheme, false);
+    const selectedSound = els.cfgSoundProfile ? els.cfgSoundProfile.value : getSoundProfile();
+    applySoundProfile(selectedSound, false);
     const parseNonNeg = (val, fallback) => {
       const n = Number(val);
       return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
     };
+    const rawPin = String(els.cfgLanPin?.value || '4748').replace(/\D/g, '');
+    const cleanPin = rawPin.length === 4 ? rawPin : '4748';
     appState.dismissedAlertSig = '';
     const patch = {
       officeTheme: selectedTheme,
+      soundProfile: selectedSound,
       socialEnabled: Boolean(els.cfgSocialEnabled.checked),
       budgetAlertsEnabled: Boolean(els.cfgBudgetAlerts ? els.cfgBudgetAlerts.checked : true),
       petType: els.cfgPetType.value,
+      lanEnabled: Boolean(els.cfgLanEnabled?.checked),
+      lanPin: cleanPin,
+      pushWebhookUrl: String(els.cfgPushWebhook?.value || '').trim(),
+      obsidianVaultPath: String(els.cfgObsidianVault?.value || '').trim(),
       budgets: {
         tokens5h: parseNonNeg(els.cfgTok5h.value, 6000000),
         tokens24h: parseNonNeg(els.cfgTok24h.value, 15000000),
@@ -2781,11 +3479,11 @@ async function initTransport() {
     return;
   }
 
-  const app = new App({ name: 'Pixel Office', version: '4.0.0' }, {});
+  const app = new App({ name: 'Pixel Office', version: '4.1.0' }, {});
 
   app.ontoolinput = (params) => {
     const args = params?.arguments;
-    if (args?.filter && ['all', 'antigravity', 'gemini-web'].includes(args.filter)) {
+    if (args?.filter && ['all', 'antigravity', 'claude-code', 'gemini-web'].includes(args.filter)) {
       appState.filter = args.filter;
       renderer.setFilter(args.filter);
       document.querySelectorAll('[data-filter]').forEach((b) => {

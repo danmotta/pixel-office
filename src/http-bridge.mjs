@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BRIDGE_PORT, OfficeStore } from './store.mjs';
+import { BRIDGE_PORT, OfficeStore, getLocalLanIp } from './store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_HTML_PATH = path.resolve(__dirname, '..', 'dist', 'office-app.html');
@@ -26,7 +26,50 @@ function setCorsHeaders(req, res) {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Pixel-Office-Pin');
+}
+
+function isLoopbackAddress(addr) {
+  if (!addr || typeof addr !== 'string') return true;
+  return (
+    addr === '127.0.0.1' ||
+    addr === '::1' ||
+    addr === '::ffff:127.0.0.1' ||
+    addr.startsWith('127.')
+  );
+}
+
+function parsePinCookie(cookieHeader) {
+  if (!cookieHeader || typeof cookieHeader !== 'string') return '';
+  const match = cookieHeader.match(/(?:^|;\s*)po_pin=(\d{4})(?:;|$)/);
+  return match ? match[1] : '';
+}
+
+function renderPinPromptHtml(pathname) {
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pixel Office v4.1 — Acesso LAN Protegido</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0c10;color:#f7f8f8;font-family:Inter,"Segoe UI",system-ui,sans-serif}
+  form{background:#12141a;border:1px solid #262934;border-radius:12px;padding:24px;width:280px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+  h1{font-size:16px;margin:0 0 6px}
+  p{font-size:12.5px;color:#8a8f98;margin:0 0 16px}
+  input{width:120px;text-align:center;font-size:22px;letter-spacing:.25em;padding:8px;border-radius:8px;border:1px solid #323644;background:#0b0c10;color:#f7f8f8;margin-bottom:14px}
+  button{width:100%;padding:9px;border-radius:8px;border:0;background:#5e6ad2;color:#fff;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+  <form method="GET" action="${pathname}">
+    <h1>🔒 Pixel Office LAN</h1>
+    <p>Digite o PIN de 4 dígitos configurado no escritório:</p>
+    <input type="password" name="pin" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="••••" autofocus required/>
+    <button type="submit">Entrar</button>
+  </form>
+</body>
+</html>`;
 }
 
 function sendJson(res, statusCode, payload) {
@@ -159,18 +202,51 @@ export async function startHttpBridge(options = {}) {
 
     const url = new URL(req.url || '/', `http://127.0.0.1:${port}`);
     const pathname = url.pathname;
+    const lanIp = getLocalLanIp();
+    const lanUrl = `http://${lanIp}:${port}/mini`;
 
     if (req.method === 'GET' && pathname === '/health') {
       sendJson(res, 200, {
         ok: true,
         service: 'pixel-office',
-        version: '4.0.0',
+        version: '4.1.0',
         port,
+        lanUrl,
       });
       return;
     }
 
-    if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+    // Require 4-digit PIN for non-loopback LAN clients
+    if (!isLoopbackAddress(req.socket?.remoteAddress)) {
+      const prefs = store.prefsStore?.get?.() || {};
+      const expectedPin = String(prefs.lanPin || '4748');
+      const queryPin = url.searchParams.get('pin') || '';
+      const headerPin = String(req.headers['x-pixel-office-pin'] || '');
+      const cookiePin = parsePinCookie(req.headers.cookie);
+      const providedPin = queryPin || headerPin || cookiePin;
+
+      if (providedPin !== expectedPin) {
+        if (pathname.startsWith('/api/')) {
+          sendJson(res, 401, { ok: false, error: 'PIN de 4 dígitos inválido ou ausente para acesso LAN.' });
+        } else {
+          res.writeHead(401, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          res.end(renderPinPromptHtml(pathname));
+        }
+        return;
+      }
+
+      if (queryPin === expectedPin) {
+        res.setHeader('Set-Cookie', `po_pin=${expectedPin}; Path=/; SameSite=Lax`);
+      }
+    }
+
+    if (
+      req.method === 'GET' &&
+      (pathname === '/' || pathname === '/index.html' || pathname === '/mini')
+    ) {
       try {
         const html = fs.readFileSync(htmlPath, 'utf8');
         res.writeHead(200, {
@@ -190,8 +266,61 @@ export async function startHttpBridge(options = {}) {
       return;
     }
 
+    if (req.method === 'GET' && pathname === '/api/repo-diff') {
+      const targetPath = url.searchParams.get('path') || '';
+      const diffResult = store.getRepoDiff(targetPath);
+      sendJson(res, diffResult.ok ? 200 : 400, diffResult);
+      return;
+    }
+
     if (req.method === 'GET' && pathname === '/api/daily-report') {
-      sendJson(res, 200, { ok: true, markdown: store.generateDailyReport() });
+      const format = (url.searchParams.get('format') || 'md').toLowerCase();
+      const isoDate = new Date().toISOString().slice(0, 10);
+      if (format === 'obsidian') {
+        const markdown = store.generateObsidianReport();
+        sendJson(res, 200, {
+          ok: true,
+          format: 'obsidian',
+          filename: `Pixel-Office-${isoDate}.md`,
+          markdown,
+        });
+        return;
+      }
+      if (format === 'html') {
+        const html = store.generateHtmlReport();
+        if (url.searchParams.get('raw') === '1') {
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          res.end(html);
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          format: 'html',
+          filename: `Pixel-Office-${isoDate}.html`,
+          html,
+        });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        format: 'md',
+        filename: `Pixel-Office-${isoDate}.md`,
+        markdown: store.generateDailyReport(),
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/export/obsidian') {
+      try {
+        const body = await readJsonBody(req);
+        const result = store.exportObsidianToVault(body.vaultPath);
+        sendJson(res, 200, result);
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message });
+      }
       return;
     }
 
@@ -232,6 +361,18 @@ export async function startHttpBridge(options = {}) {
         store.ingestGeminiEvent(body);
         broadcastSnapshot(true);
         sendJson(res, 200, { ok: true });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message });
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/external-event') {
+      try {
+        const body = await readJsonBody(req);
+        const snapshot = store.ingestExternalEvent(body);
+        broadcastSnapshot(true);
+        sendJson(res, 200, { ok: true, snapshot });
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err.message });
       }
@@ -329,8 +470,15 @@ export async function startHttpBridge(options = {}) {
       resolve({ reusedExisting: false, error: err.message, port, stop: async () => {} });
     });
 
-    server.listen(port, '127.0.0.1', () => {
-      console.error(`[pixel-office] HTTP/SSE bridge v4.0 listening at http://127.0.0.1:${port}`);
+    const initPrefs = store.prefsStore?.get?.() || {};
+    const bindHost =
+      options.host ||
+      (initPrefs.lanEnabled || process.env.PIXEL_OFFICE_LAN === '1' ? '0.0.0.0' : '127.0.0.1');
+
+    server.listen(port, bindHost, () => {
+      console.error(
+        `[pixel-office] HTTP/SSE bridge v4.1 listening at http://${bindHost}:${port} (LAN: http://${getLocalLanIp()}:${port}/mini)`
+      );
       const stop = async () => {
         clearInterval(pollTimer);
         clearInterval(keepaliveTimer);

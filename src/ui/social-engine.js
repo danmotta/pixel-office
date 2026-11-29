@@ -272,10 +272,10 @@ export class SocialEngine {
           agent.state
         );
         if (wasWorking) {
-          const inCircle = this.circles.some((c) =>
-            c.slots.some((s) => s.agentId === agent.id)
+          const inNonStandupCircle = this.circles.some(
+            (c) => c.kind !== 'standup' && c.slots.some((s) => s.agentId === agent.id)
           );
-          if (inCircle) {
+          if (inNonStandupCircle) {
             this.removeAgentFromCircles(agent.id);
             this.setBubble(agent.id, 'Opa, me chamaram! 🏃', 'work', 2400);
           }
@@ -315,7 +315,12 @@ export class SocialEngine {
         this.finishCircle(circle, agentMap, onSocialFeed, onSound);
         return false;
       }
-      circle.slots = circle.slots.filter((s) => isSocialReady(agentMap.get(s.agentId)));
+      circle.slots = circle.slots.filter((s) => {
+        const ag = agentMap.get(s.agentId);
+        return circle.kind === 'standup'
+          ? Boolean(ag && ag.state !== 'offline')
+          : isSocialReady(ag);
+      });
       return circle.slots.length >= (circle.minMembers || 1);
     });
 
@@ -344,9 +349,70 @@ export class SocialEngine {
 
   removeAgentFromCircles(agentId) {
     for (const circle of this.circles) {
+      if (circle.kind === 'standup') continue;
       circle.slots = circle.slots.filter((s) => s.agentId !== agentId);
     }
     this.circles = this.circles.filter((c) => c.slots.length >= (c.minMembers || 1));
+  }
+
+  triggerStandup(agents = [], anchors = {}, now = Date.now(), onSocialFeed = null, onSound = null) {
+    this.circles = this.circles.filter((c) => c.kind !== 'standup');
+    const participants = agents.filter((a) => a && a.state !== 'offline').slice(0, 6);
+    if (participants.length === 0) return null;
+
+    for (const a of participants) {
+      this.ensureProfile(a, agents);
+      for (const circle of this.circles) {
+        circle.slots = circle.slots.filter((s) => s.agentId !== a.id);
+      }
+    }
+    this.circles = this.circles.filter((c) => c.slots.length >= (c.minMembers || 1));
+
+    const roomId = anchors?.tv?.roomId || 'common:lounge';
+    const cx = (anchors?.tv?.x || 480) + 24;
+    const cy = (anchors?.tv?.y || 452) + 8;
+    const count = participants.length;
+    const slots = participants.map((a, idx) => {
+      const angle =
+        count === 1
+          ? Math.PI / 2
+          : Math.PI * 0.12 + (idx / Math.max(1, count - 1)) * (Math.PI * 0.76);
+      const sx = Math.round(cx + Math.cos(angle) * 42);
+      const sy = Math.round(cy + Math.sin(angle) * 20 - 4);
+      return {
+        agentId: a.id,
+        x: sx,
+        y: sy,
+        dir: sx <= cx ? 1 : -1,
+        seated: false,
+      };
+    });
+
+    const names = participants.map((a) => getAgentPersonality(a).displayName);
+    const circle = {
+      id: `c-${now}-standup`,
+      kind: 'standup',
+      roomId,
+      label: `Em reunião Daily Standup (${names.join(', ')})`,
+      minMembers: 1,
+      startedAt: now,
+      nextStepAt: now + 1200,
+      expiresAt: now + 15000,
+      step: 0,
+      slots,
+    };
+    this.circles.push(circle);
+    this.setBubble(participants[0].id, '📣 Bora pra Daily Standup!', 'social', 2200);
+    onSound?.('dream');
+    onSocialFeed?.({
+      ts: now,
+      source: 'social',
+      agentId: participants[0].id,
+      label: 'Daily Standup',
+      state: 'thinking',
+      message: `📣 Daily Standup no Lounge com ${names.join(', ')}`,
+    });
+    return circle;
   }
 
   tryFormCircle(freeIdle, allAgents, anchors, now, onSocialFeed) {
@@ -783,6 +849,24 @@ export class SocialEngine {
     const n0 = getAgentPersonality(a0).displayName;
     const n1 = a1 ? getAgentPersonality(a1).displayName : '';
 
+    if (circle.kind === 'standup') {
+      circle.nextStepAt = now + 1800;
+      const slot = circle.slots[(circle.step - 1) % circle.slots.length];
+      const ag = slot ? agentMap.get(slot.agentId) : null;
+      if (ag) {
+        let report = '';
+        if (ag.currentTool || ag.toolSummary) {
+          report = `Fiz: ${(ag.toolSummary || ag.currentTool).slice(0, 26)}`;
+        } else if (ag.title) {
+          report = `Foco: ${ag.title.slice(0, 26)}`;
+        } else {
+          report = `Tudo em dia! (${ag.toolCount || 0} tools)`;
+        }
+        this.setBubble(ag.id, report, 'social', 2200);
+      }
+      return;
+    }
+
     if (circle.kind === 'pingpong' && a1) {
       if (Math.random() < 0.55) circle.scoreA += 1;
       else circle.scoreB += 1;
@@ -894,6 +978,7 @@ export class SocialEngine {
       const lines = ['Vai dar certo! ☕', 'Deploy na sexta? 😈', 'Hahaha 😂', 'Mais um café!'];
       const target = circle.slots[circle.step % circle.slots.length].agentId;
       this.setBubble(target, lines[circle.step % lines.length], 'social', 2200);
+      onSound?.('coffee');
       return;
     }
 
@@ -909,6 +994,23 @@ export class SocialEngine {
   }
 
   finishCircle(circle, agentMap, onSocialFeed, onSound) {
+    if (circle.kind === 'standup' && circle.slots.length > 0) {
+      for (const s of circle.slots) {
+        this.addCoins(s.agentId, 5, 'Participou da Daily Standup', s);
+      }
+      this.persist();
+      onSound?.('coin');
+      onSocialFeed?.({
+        ts: Date.now(),
+        source: 'social',
+        agentId: circle.slots[0].agentId,
+        label: 'Daily Standup',
+        state: 'done',
+        message: `📣 Daily Standup concluída! +🪙5 para ${circle.slots.length} participantes`,
+      });
+      return;
+    }
+
     if (circle.kind === 'pingpong' && circle.slots.length >= 2) {
       const a0 = agentMap.get(circle.slots[0].agentId);
       const a1 = agentMap.get(circle.slots[1].agentId);

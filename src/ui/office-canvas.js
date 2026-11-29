@@ -198,6 +198,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 215000,
       outputTokens: 9650,
       toolCount: 24,
+      touchedFiles: ['tests/e2e.spec.js', 'src/store.mjs', 'package.json'],
       recentTools: [{ name: 'run_command', summary: 'npm test', ts: now - 65000, error: false }],
       subagents: [],
       subagentDetails: [],
@@ -228,6 +229,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 112000,
       outputTokens: 11800,
       toolCount: 19,
+      touchedFiles: ['src/ui/world-sprites.js', 'src/ui/office-canvas.js', 'assets/tilesets/topdown-atlas-map.json'],
       recentTools: [{ name: 'write_file', summary: 'world-sprites.js', ts: now - 4000, error: false }],
       subagents: [],
       subagentDetails: [],
@@ -258,6 +260,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 62400,
       outputTokens: 6020,
       toolCount: 16,
+      touchedFiles: ['src/mcp-server.mjs', 'src/ui/app.js', 'src/ui/social-engine.js'],
       recentTools: [{ name: 'invoke_subagent', summary: '3 Workers em paralelo', ts: now - 2000, error: false }],
       subagents: ['test-runner', 'Explore', 'Plan'],
       subagentDetails: [
@@ -292,6 +295,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 48400,
       outputTokens: 4200,
       toolCount: 11,
+      touchedFiles: ['.github/workflows/deploy.yml', 'Dockerfile'],
       recentTools: [{ name: 'ask_permission', summary: 'git push origin main', ts: now - 12000, error: false }],
       subagents: [],
       subagentDetails: [],
@@ -322,6 +326,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 29000,
       outputTokens: 2100,
       toolCount: 9,
+      touchedFiles: ['docs/memory-log.md'],
       recentTools: [],
       subagents: [],
       subagentDetails: [],
@@ -352,6 +357,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 21000,
       outputTokens: 1850,
       toolCount: 7,
+      touchedFiles: ['src/ui/style.css'],
       recentTools: [],
       subagents: [],
       subagentDetails: [],
@@ -382,6 +388,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 12000,
       outputTokens: 1100,
       toolCount: 4,
+      touchedFiles: [],
       recentTools: [],
       subagents: [],
       subagentDetails: [],
@@ -414,6 +421,7 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 0,
       outputTokens: 0,
       toolCount: 8,
+      touchedFiles: [],
       recentTools: [],
       subagents: [],
       subagentDetails: [],
@@ -446,12 +454,44 @@ export function createDemoSnapshot(tickSec) {
       cacheTokens: 0,
       outputTokens: 0,
       toolCount: 14,
+      touchedFiles: [],
       recentTools: [],
       subagents: [],
       subagentDetails: [],
       customLook: null,
       startedAt: now - 16 * 60 * 1000,
       lastActivityAt: now - 3000,
+    },
+    {
+      id: 'demo-cc-henrique',
+      shortId: 'cc-hen',
+      source: 'claude-code',
+      personaName: 'Henrique',
+      title: 'Refatorar API & Webhooks',
+      autoTitle: 'Refatorar API & Webhooks',
+      roomId: 'cc:claude-code',
+      room: 'Claude Code',
+      workspacePath: '~/projetos/api-pagamentos',
+      model: 'Claude Sonnet 4',
+      state: s1 === 'terminal' ? 'coding' : 'terminal',
+      sleeping: false,
+      dreamLabel: '',
+      currentTool: 'edit_file',
+      toolSummary: 'src/http-bridge.mjs',
+      toolStartedAt: now - 4500,
+      lastUserInput: 'Adicionar endpoint /api/external-event e suporte LAN PIN',
+      errorMessage: '',
+      inputTokens: 54800,
+      cacheTokens: 142000,
+      outputTokens: 7300,
+      toolCount: 15,
+      touchedFiles: ['src/store.mjs', 'src/http-bridge.mjs', 'src/ui/app.js'],
+      recentTools: [{ name: 'edit_file', summary: 'src/http-bridge.mjs', ts: now - 4500, error: false }],
+      subagents: [],
+      subagentDetails: [],
+      customLook: null,
+      startedAt: now - 20 * 60 * 1000,
+      lastActivityAt: now - 1800,
     },
   ];
 
@@ -504,15 +544,21 @@ export function createDemoSnapshot(tickSec) {
   ];
 
   return {
-    version: '4.0.0',
+    version: '4.1.0',
     updatedAt: now,
     bridgeUrl: 'http://127.0.0.1:4748',
+    lanUrl: 'http://192.168.1.42:4748/mini',
     extensionPath: '~/.gemini/config/plugins/pixel-office/chrome-extension',
     prefs: {
       petType: 'cyberfox',
       officeTheme: 'auto',
       socialEnabled: true,
       budgetAlertsEnabled: true,
+      soundProfile: 'subtle',
+      lanEnabled: false,
+      lanPin: '4748',
+      pushWebhookUrl: '',
+      obsidianVaultPath: '',
       customRooms: [],
       roomOverrides: {},
       avatarOverrides: {},
@@ -526,19 +572,20 @@ export function createDemoSnapshot(tickSec) {
       kanban: [
         { id: 'kb-d1', title: 'Testar Vida Social e Sonhando', room: 'pixel-office', status: 'doing', createdAt: now - 600000, updatedAt: now },
         { id: 'kb-d2', title: 'Conectar repo api-pagamentos no GitHub', room: 'api-pagamentos', status: 'todo', createdAt: now - 900000, updatedAt: now },
-        { id: 'kb-d3', title: 'Atualizar campus gráfico v4.0', room: 'pixel-office', status: 'done', createdAt: now - 1200000, updatedAt: now },
+        { id: 'kb-d3', title: 'Atualizar campus gráfico v4.1', room: 'pixel-office', status: 'done', createdAt: now - 1200000, updatedAt: now },
       ],
       extraRepoPaths: [],
     },
     stats: {
       total: agents.length,
-      active: 5,
+      active: 6,
       antigravityCount: 7,
       geminiWebCount: 2,
-      totalInputTokens: 262000,
-      totalOutputTokens: 36670,
-      totalCacheTokens: 438800,
-      totalToolCalls: 100,
+      claudeCodeCount: 1,
+      totalInputTokens: 316800,
+      totalOutputTokens: 43970,
+      totalCacheTokens: 580800,
+      totalToolCalls: 115,
     },
     analytics: {
       window5h: { inputTokens: 3780000, cacheTokens: 28120000, outputTokens: 282000, totalTokens: 4062000, toolCalls: 345, estimatedUsd: 16.26 },
@@ -553,6 +600,9 @@ export function createDemoSnapshot(tickSec) {
       ],
       cacheSavingsPct: 87,
       geminiMsgs24h: 36,
+      burnRatePerHour: 945000,
+      estimatedExhaust5hMs: 2 * 3600000 + 4 * 60000,
+      estimatedExhaust24hMs: 4 * 3600000 + 30 * 60000,
       productivity: {
         activeMinutesToday: 58,
         idleMinutesToday: 42,
@@ -571,6 +621,7 @@ export function createDemoSnapshot(tickSec) {
     rooms: [
       { id: 'ag:pixel-office', name: 'pixel-office', autoName: 'pixel-office', kind: 'antigravity', accentColor: '', isCustom: false, agentIds: ['demo-ag-rafaela', 'demo-ag-isabela', 'demo-ag-vicente', 'demo-ag-aline'], constructingUntil: 0 },
       { id: 'ag:app-mobile', name: 'app-mobile', autoName: 'app-mobile', kind: 'antigravity', accentColor: '', isCustom: false, agentIds: ['demo-ag-bianca', 'demo-ag-jonas', 'demo-ag-mateus'], constructingUntil: 0 },
+      { id: 'cc:claude-code', name: 'Claude Code', autoName: 'Claude Code', kind: 'claude-code', accentColor: '#fb923c', isCustom: false, agentIds: ['demo-cc-henrique'], constructingUntil: 0 },
       { id: 'gemini:Gemini Web', name: 'Gemini Web', autoName: 'Gemini Web', kind: 'gemini-web', accentColor: '', isCustom: false, agentIds: ['demo-gem-luan', 'demo-gem-marina'], constructingUntil: 0 },
       { id: 'github:repos', name: 'GitHub & Projetos', autoName: 'GitHub & Projetos', kind: 'github-hub', accentColor: '#00d992', isCustom: false, agentIds: [], repos: demoRepos, constructingUntil: 0 },
     ],
@@ -604,6 +655,7 @@ export class OfficeCanvasRenderer {
     this.zoom = 1;
     this.panX = 0;
     this.panY = 0;
+    this.targetPan = null;
     this.hasFittedOnce = false;
     this.userMovedCamera = false;
     this.followAgentId = null;
@@ -614,6 +666,8 @@ export class OfficeCanvasRenderer {
     this.hitboxes = [];
     this.patternCache = new Map();
     this.agentMotion = new Map();
+    this.confettiParticles = [];
+    this.seenCoinKeys = new Set();
     this.petMotion = {
       x: LEFT_GRASS + 180,
       y: TOP_GRASS + ROOM_H + 26,
@@ -743,6 +797,7 @@ export class OfficeCanvasRenderer {
         this.suppressNextClick = true;
         this.userMovedCamera = true;
         this.followAgentId = null;
+        this.targetPan = null;
         this.panX = startPanX + dx;
         this.panY = startPanY + dy;
         this.draw();
@@ -768,6 +823,7 @@ export class OfficeCanvasRenderer {
         const factor = e.deltaY < 0 ? 1.12 : 0.89;
         const nextZoom = Math.max(0.42, Math.min(2.4, Number((this.zoom * factor).toFixed(2))));
         this.userMovedCamera = true;
+        this.targetPan = null;
         this.zoom = nextZoom;
         this.panX = mx - worldX * nextZoom;
         this.panY = my - worldY * nextZoom;
@@ -797,6 +853,7 @@ export class OfficeCanvasRenderer {
 
   setZoom(zoom, { markManual = true } = {}) {
     if (markManual) this.userMovedCamera = true;
+    this.targetPan = null;
     const cx = (this.viewport?.clientWidth || 800) / 2;
     const cy = (this.viewport?.clientHeight || 500) / 2;
     const worldX = (cx - this.panX) / this.zoom;
@@ -815,6 +872,7 @@ export class OfficeCanvasRenderer {
     const bh = (this.lastWorldSize.buildingH || 500) + 120;
     const zoom = Math.max(0.44, Math.min(1.4, Math.min(vw / bw, vh / bh)));
     this.userMovedCamera = false;
+    this.targetPan = null;
     this.zoom = Number(zoom.toFixed(2));
     this.panX = Math.round((vw - this.lastWorldSize.w * this.zoom) / 2);
     this.panY = Math.round((vh - this.lastWorldSize.h * this.zoom) / 2);
@@ -827,6 +885,7 @@ export class OfficeCanvasRenderer {
     const m = this.agentMotion.get(agentId);
     if (!m) return;
     this.userMovedCamera = true;
+    this.targetPan = null;
     const vw = this.viewport?.clientWidth || 800;
     const vh = this.viewport?.clientHeight || 500;
     this.panX = Math.round(vw / 2 - m.x * this.zoom);
@@ -834,8 +893,35 @@ export class OfficeCanvasRenderer {
     this.draw();
   }
 
+  centerOnRoom(roomId) {
+    if (!roomId) return false;
+    const layout = this.computeLayout();
+    const room = layout.allRooms.find(
+      (r) => r.id === roomId || r.name === roomId || r.autoName === roomId
+    );
+    if (!room) return false;
+    this.userMovedCamera = true;
+    this.followAgentId = null;
+    const vw = this.viewport?.clientWidth || 800;
+    const vh = this.viewport?.clientHeight || 500;
+    const cx = room.x + room.w / 2;
+    const cy = room.y + room.h / 2;
+    const targetPanX = Math.round(vw / 2 - cx * this.zoom);
+    const targetPanY = Math.round(vh / 2 - cy * this.zoom);
+    if (this.reducedMotion || this.rafId === null) {
+      this.targetPan = null;
+      this.panX = targetPanX;
+      this.panY = targetPanY;
+    } else {
+      this.targetPan = { x: targetPanX, y: targetPanY };
+    }
+    this.draw();
+    return true;
+  }
+
   setFollowAgent(agentId) {
     this.followAgentId = agentId || null;
+    this.targetPan = null;
     if (agentId) {
       this.userMovedCamera = true;
       this.centerOnAgent(agentId);
@@ -874,6 +960,44 @@ export class OfficeCanvasRenderer {
 
   triggerPetHappy() {
     this.petMotion.reactionUntil = Date.now() + 2600;
+    this.draw();
+  }
+
+  spawnConfetti(wx, wy, count = 28) {
+    const colors = ['#00d992', '#38bdf8', '#c084fc', '#facc15', '#f43f5e', '#fb923c'];
+    const now = Date.now();
+    for (let i = 0; i < count; i += 1) {
+      const angle = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+      const speed = 28 + Math.random() * 58;
+      this.confettiParticles.push({
+        x: wx + (Math.random() - 0.5) * 20,
+        y: wy + (Math.random() - 0.5) * 10,
+        vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 24,
+        vy: Math.sin(angle) * speed - 12,
+        size: i % 3 === 0 ? 3 : 2,
+        color: colors[i % colors.length],
+        bornAt: now,
+        ttl: 1300 + Math.random() * 700,
+      });
+    }
+    if (this.confettiParticles.length > 160) {
+      this.confettiParticles.splice(0, this.confettiParticles.length - 160);
+    }
+  }
+
+  triggerStandup() {
+    const now = Date.now();
+    const layout = this.computeLayout();
+    this.social?.triggerStandup(
+      layout.filteredAgents,
+      layout.commonAnchors,
+      now,
+      this.onSocialFeed,
+      this.onSound
+    );
+    this.centerOnRoom('common:lounge');
+    const tv = layout.commonAnchors?.tv;
+    this.spawnConfetti((tv?.x || 480) + 24, (tv?.y || 452) - 10, 36);
     this.draw();
   }
 
@@ -1135,6 +1259,9 @@ export class OfficeCanvasRenderer {
       this.canvas.style.height = `${vh}px`;
     }
 
+    const roomsById = new Map(layout.allRooms.map((r) => [r.id, r]));
+    const renderQueue = this.stepAgentMotions(layout, roomsById);
+
     if (this.followAgentId) {
       const m = this.agentMotion.get(this.followAgentId);
       if (m) {
@@ -1143,6 +1270,18 @@ export class OfficeCanvasRenderer {
         const alpha = 1 - Math.exp(-9 * (this.dt || 0.016));
         this.panX += (targetPanX - this.panX) * alpha;
         this.panY += (targetPanY - this.panY) * alpha;
+      }
+    } else if (this.targetPan) {
+      const dx = this.targetPan.x - this.panX;
+      const dy = this.targetPan.y - this.panY;
+      if (Math.hypot(dx, dy) < 0.75) {
+        this.panX = this.targetPan.x;
+        this.panY = this.targetPan.y;
+        this.targetPan = null;
+      } else {
+        const alpha = 1 - Math.exp(-12 * (this.dt || 0.016));
+        this.panX += dx * alpha;
+        this.panY += dy * alpha;
       }
     }
 
@@ -1164,11 +1303,14 @@ export class OfficeCanvasRenderer {
 
     // 3. Rooms & Layered Interiors
     const unlocked = new Set(this.snapshot?.progression?.unlockedFurniture || ['coffee', 'plant']);
-    const roomsById = new Map(layout.allRooms.map((r) => [r.id, r]));
     const activeCircles = this.social ? this.social.getActiveCircles() : [];
 
     for (const room of layout.allRooms) {
-      this.drawRoom(ctx, room, pal, patterns, tick, unlocked, activeCircles);
+      const liveCount =
+        this.agentMotion.size > 0
+          ? layout.filteredAgents.filter((a) => this.agentMotion.get(a.id)?.roomId === room.id).length
+          : room.members?.length || 0;
+      this.drawRoom(ctx, room, pal, patterns, tick, unlocked, activeCircles, liveCount);
     }
 
     // 4. Night ambient tint strictly outside building
@@ -1184,18 +1326,29 @@ export class OfficeCanvasRenderer {
     this.drawStreetLightsAndCars(ctx, layout, pal, now);
 
     // 6. Agents & Subagents smoothly traversing corridor + rooms
-    this.drawAllAgents(ctx, layout, roomsById, pal, tick, now);
+    this.drawAllAgents(ctx, renderQueue, pal, tick, now);
 
     // 7. Roaming Pixel Mascot
     this.drawRoamingPet(ctx, layout, pal, tick, now);
 
-    // 8. Floating coins from social victories / completed work
+    // 8. Floating coins & Pixel Effects confetti bursts from social victories / completed work
     if (this.social) {
       for (const coin of this.social.getFloatingCoins(now)) {
         const age = (now - coin.bornAt) / 1800;
         const m = this.agentMotion.get(coin.agentId);
         const cx = m ? m.x : coin.x;
         const cy = (m ? m.y : coin.y) - 26 - age * 24;
+        const coinKey = `${coin.agentId}:${coin.bornAt}`;
+        if (!this.seenCoinKeys.has(coinKey)) {
+          this.seenCoinKeys.add(coinKey);
+          if (this.seenCoinKeys.size > 80) {
+            const firstKey = this.seenCoinKeys.values().next().value;
+            this.seenCoinKeys.delete(firstKey);
+          }
+          if (String(coin.text).startsWith('+') && cx > 0) {
+            this.spawnConfetti(cx, (m ? m.y : coin.y) - 18, 14);
+          }
+        }
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - age);
         ctx.fillStyle = coin.color;
@@ -1203,6 +1356,26 @@ export class OfficeCanvasRenderer {
         ctx.fillText(coin.text, cx - 14, cy);
         ctx.restore();
       }
+    }
+
+    if (this.confettiParticles.length > 0) {
+      const dt = this.reducedMotion ? 0.016 : this.dt || 0.016;
+      const alive = [];
+      for (const p of this.confettiParticles) {
+        const elapsed = now - p.bornAt;
+        if (elapsed >= p.ttl) continue;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 110 * dt;
+        p.vx *= 0.98;
+        const alpha = Math.max(0, 1 - elapsed / p.ttl);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        px(ctx, p.x, p.y, p.size, p.size, p.color);
+        ctx.restore();
+        alive.push(p);
+      }
+      this.confettiParticles = alive;
     }
 
     ctx.restore();
@@ -1306,13 +1479,88 @@ export class OfficeCanvasRenderer {
     px(ctx, bx - 4, corridorY + 7, 8, CORRIDOR_H - 14, '#57c1ff');
     px(ctx, bx - 3, corridorY + 10, 3, CORRIDOR_H - 20, 'rgba(255,255,255,0.45)');
 
-    // Corridor bench & plants
-    outlinedBox(ctx, bx + 328, corridorY + 11, 34, 12, '#92400e', '#2b1b0e');
-    drawPottedPlant(ctx, bx + 22, corridorY + 26);
-    drawPottedPlant(ctx, bx + 560, corridorY + 26);
+    // Corridor benches, vending machine & plants anchored at partition seams (never blocking any doorway at col * ROOM_W + 152)
+    if (!drawTopDownSprite(ctx, 'monstera', bx + 14, corridorY + 4, 18, 28)) {
+      drawPottedPlant(ctx, bx + 22, corridorY + 18, true);
+    }
+    if (!drawTopDownSprite(ctx, 'bench', bx + ROOM_W - 22, corridorY + 7, 44, 18)) {
+      outlinedBox(ctx, bx + ROOM_W - 18, corridorY + 9, 36, 12, '#92400e', '#2b1b0e');
+      px(ctx, bx + ROOM_W - 16, corridorY + 10, 32, 3, '#b45309');
+    }
+    if (!drawTopDownSprite(ctx, 'vending', bx + ROOM_W * 2 - 16, corridorY + 2, 32, 28)) {
+      drawPottedPlant(ctx, bx + ROOM_W * 2, corridorY + 18, true);
+    }
+    if (buildingW >= ROOM_W * 4) {
+      if (!drawTopDownSprite(ctx, 'bench_cushioned', bx + ROOM_W * 3 - 20, corridorY + 4, 40, 24)) {
+        drawTopDownSprite(ctx, 'bench', bx + ROOM_W * 3 - 22, corridorY + 7, 44, 18);
+      }
+    }
+    if (!drawTopDownSprite(ctx, 'monstera', bx + buildingW - 32, corridorY + 4, 18, 28)) {
+      drawPottedPlant(ctx, bx + buildingW - 22, corridorY + 18, true);
+    }
   }
 
-  drawRoom(ctx, room, pal, patterns, tick, unlocked, activeCircles) {
+  drawRoomNameplate(ctx, room, liveCount = 0) {
+    const { x, y, w, kind } = room;
+    const isGem = isGeminiKind(kind);
+    const isCc = kind === 'claude-code';
+    const isGh = kind === 'github-hub';
+    const isRest = kind === 'common-rest' || kind === 'rest';
+    const isPatio = kind === 'patio-deck';
+    const accent =
+      room.accentColor ||
+      (isCc
+        ? '#fb923c'
+        : isGem
+          ? '#a855f7'
+          : isGh
+            ? '#00d992'
+            : isRest
+              ? '#818cf8'
+              : isPatio
+                ? '#10b981'
+                : '#5e6ad2');
+
+    const countSuffix = liveCount > 0 ? ` · ${liveCount}` : '';
+    const rawLabel = `${room.name}${countSuffix}`;
+    const label = rawLabel.length > 22 ? `${rawLabel.slice(0, 21)}…` : rawLabel;
+
+    ctx.save();
+    ctx.font = '600 10px Inter, "Segoe UI", sans-serif';
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const pillW = Math.max(72, Math.min(168, tw + 20));
+    const pillH = 16;
+    const pillX = x + Math.round((w - pillW) / 2);
+    const pillY = y - 7;
+
+    ctx.fillStyle = 'rgba(13, 14, 17, 0.96)';
+    ctx.strokeStyle = '#272a30';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 5);
+    ctx.fill();
+    ctx.stroke();
+    px(ctx, pillX + 2, pillY + 1, pillW - 4, 1, 'rgba(255,255,255,0.12)');
+    px(ctx, pillX + 4, pillY + 3, 3, 10, accent);
+
+    ctx.fillStyle = '#f7f8f8';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pillX + 11, pillY + 8.5);
+    ctx.restore();
+
+    if (!kind.startsWith('common-') && !isGh && !isPatio) {
+      this.hitboxes.push({
+        type: 'room',
+        x: pillX,
+        y: pillY,
+        w: pillW,
+        h: pillH,
+        room,
+      });
+    }
+  }
+
+  drawRoom(ctx, room, pal, patterns, tick, unlocked, activeCircles, liveCount = 0) {
     const { x, y, w, h, isTop, kind } = room;
 
     if (kind === 'patio-deck') {
@@ -1332,13 +1580,23 @@ export class OfficeCanvasRenderer {
         px(ctx, lx - 2, y + 25, 6, 6, 'rgba(250, 204, 21, 0.25)');
         px(ctx, lx, y + 27, 2, 3, '#fef08a');
       }
-      // Striped bistro umbrellas from 16x16 PNG tileset atlas
-      for (const [ux, key] of [
-        [x + 88, 'bistroRed'],
-        [x + w - 88, 'bistroBlue'],
+      // Flower planter boxes & centerpiece fountain in Jardim patio
+      drawTopDownSprite(ctx, 'planter_pink', x + 28, y + 32, 40, 20);
+      drawTopDownSprite(ctx, 'planter_pink', x + w - 68, y + 32, 40, 20);
+      if (!pal.christmas) {
+        drawTopDownSprite(ctx, 'fountain', x + Math.round(w / 2 - 26), y + Math.round(h / 2 - 24), 52, 52);
+      }
+      // Striped bistro umbrellas & patio tables
+      for (const [ux, tdKey, atlasKey] of [
+        [x + 76, 'patio_umbrella_red', 'bistroRed'],
+        [x + w - 76, 'patio_umbrella_mint', 'bistroBlue'],
       ]) {
         px(ctx, ux - 20, y + h / 2 + 16, 40, 7, 'rgba(0,0,0,0.25)');
-        if (!drawAtlasSprite(ctx, key, ux - 24, y + h / 2 - 22, 48, 44)) {
+        drawTopDownSprite(ctx, 'patio_table', ux - 12, y + h / 2 + 2, 24, 24);
+        if (
+          !drawTopDownSprite(ctx, tdKey, ux - 24, y + h / 2 - 22, 48, 44) &&
+          !drawAtlasSprite(ctx, atlasKey, ux - 24, y + h / 2 - 22, 48, 44)
+        ) {
           outlinedBox(ctx, ux - 16, y + h / 2 - 16, 32, 32, '#f8fafc', '#334155');
           px(ctx, ux - 16, y + h / 2 - 6, 32, 8, '#ef4444');
         }
@@ -1346,6 +1604,7 @@ export class OfficeCanvasRenderer {
       drawPottedPlant(ctx, x + 32, y + h - 34);
       drawPottedPlant(ctx, x + w - 32, y + h - 34);
       if (pal.christmas) drawChristmasTree(ctx, x + w / 2, y + 58, tick);
+      this.drawRoomNameplate(ctx, room, liveCount);
       return;
     }
 
@@ -1375,9 +1634,9 @@ export class OfficeCanvasRenderer {
     for (let tx = x + 2; tx < x + w - 4; tx += tileW) {
       const colIdx = Math.round((tx - x) / tileW);
       let tileKey = baseWallKey;
-      if (!isModernWall && (colIdx === 2 || colIdx === 12)) {
+      if (!isModernWall && kind !== 'common-copa' && (colIdx === 2 || colIdx === 12)) {
         tileKey = 'wallWindow';
-      } else if (!isModernWall && colIdx === 4 && kind !== 'common-copa') {
+      } else if (kind === 'common-bath' && colIdx === 5) {
         tileKey = 'wallPainting';
       }
       const dw = Math.min(tileW, x + w - 2 - tx);
@@ -1425,44 +1684,8 @@ export class OfficeCanvasRenderer {
       drawChristmasTree(ctx, x + w - 28, y + 56, tick);
     }
 
-    // Obsidian hairline room nameplate
-    const pillW = Math.min(w - 28, 204);
-    const pillX = x + w / 2 - pillW / 2;
-    const pillY = y + 7;
-    const isGem = isGeminiKind(kind);
     const isGh = kind === 'github-hub';
     const isRest = kind === 'common-rest' || kind === 'rest';
-    const accent =
-      room.accentColor || (isGem ? '#a855f7' : isGh ? '#00d992' : isRest ? '#818cf8' : '#5e6ad2');
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(13, 14, 17, 0.94)';
-    ctx.strokeStyle = '#23252a';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(pillX, pillY, pillW, 19, 5);
-    ctx.fill();
-    ctx.stroke();
-    px(ctx, pillX + 2, pillY + 1, pillW - 4, 1, 'rgba(255,255,255,0.1)');
-    px(ctx, pillX + 4, pillY + 4, 3, 11, accent);
-
-    ctx.fillStyle = '#f7f8f8';
-    ctx.font = '600 10.5px Inter, "Segoe UI", sans-serif';
-    ctx.textBaseline = 'middle';
-    const countSuffix = room.members?.length ? ` · ${room.members.length}` : '';
-    ctx.fillText((room.name + countSuffix).slice(0, 24), pillX + 12, pillY + 10);
-    ctx.restore();
-
-    if (!kind.startsWith('common-') && !isGh) {
-      this.hitboxes.push({
-        type: 'room',
-        x: pillX,
-        y: pillY,
-        w: pillW,
-        h: 19,
-        room,
-      });
-    }
 
     if (kind === 'common-reception') {
       this.drawReceptionInterior(ctx, x, y, w, h, pal);
@@ -1480,30 +1703,37 @@ export class OfficeCanvasRenderer {
       this.drawProjectRoomInterior(ctx, room, pal, tick, unlocked);
     }
 
+    // Draw room header nameplate straddling top border above all wall props
+    this.drawRoomNameplate(ctx, room, liveCount);
+
     if (room.constructingUntil && room.constructingUntil > Date.now()) {
       this.drawBuilderOverlay(ctx, room, tick);
     }
   }
 
   drawReceptionInterior(ctx, x, y, w, h, pal) {
-    // Glowing wall sign & clock
-    outlinedBox(ctx, x + 98, y + 27, 108, 15, '#0f1011', '#451a03');
+    // Glowing wall sign & clock on unobstructed wall band (between windows at x+42..62 and x+242..262)
+    outlinedBox(ctx, x + 98, y + 20, 108, 15, '#0f1011', '#451a03');
     ctx.fillStyle = '#00d992';
     ctx.font = 'bold 9px Inter, Consolas, sans-serif';
-    ctx.fillText('PIXEL OFFICE', x + 120, y + 35);
-    drawTopDownSprite(ctx, 'clock', x + 226, y + 22, 18, 18);
+    ctx.fillText('PIXEL OFFICE', x + 120, y + 28);
+    drawTopDownSprite(ctx, 'clock', x + 216, y + 18, 18, 18);
 
-    // Water cooler & top-down plants
-    if (!drawTopDownSprite(ctx, 'water_dispenser', x + 62, y + 36, 22, 42)) {
-      drawAtlasSprite(ctx, 'waterCooler', x + 64, y + 36, 22, 42);
+    // Water cooler anchored at y + 26 so base sits on floor below WALL_H = 44
+    if (!drawTopDownSprite(ctx, 'water_dispenser', x + 66, y + 26, 22, 42)) {
+      drawAtlasSprite(ctx, 'waterCooler', x + 66, y + 26, 22, 42);
     }
-    drawPottedPlant(ctx, x + 26, y + 72);
-    if (!pal.christmas) drawPottedPlant(ctx, x + w - 26, y + 72);
+    if (!drawTopDownSprite(ctx, 'plant_palm', x + 12, y + 28, 28, 44)) {
+      drawPottedPlant(ctx, x + 24, y + 66);
+    }
+    if (!pal.christmas) drawPottedPlant(ctx, x + w - 24, y + 66);
 
     // Woven crimson Persian rug with golden border in waiting lounge
-    outlinedBox(ctx, x + 24, y + 114, 134, 72, '#991b1b', '#d97706');
-    outlinedBox(ctx, x + 28, y + 118, 126, 64, '#b91c1c', '#fde047');
-    px(ctx, x + 36, y + 126, 110, 48, '#7f1d1d');
+    if (!drawTopDownSprite(ctx, 'rug_crimson', x + 24, y + 114, 134, 72)) {
+      outlinedBox(ctx, x + 24, y + 114, 134, 72, '#991b1b', '#d97706');
+      outlinedBox(ctx, x + 28, y + 118, 126, 64, '#b91c1c', '#fde047');
+      px(ctx, x + 36, y + 126, 110, 48, '#7f1d1d');
+    }
 
     // Waiting lounge sofa + top-down coffee table with mug
     drawSofa(ctx, x + 46, y + 124, 86, 26, '#d97706');
@@ -1514,37 +1744,39 @@ export class OfficeCanvasRenderer {
     }
     drawTopDownSprite(ctx, 'mug', x + 82, y + 156, 16, 16);
 
-    // Reception counter + open laptop + trash bin
+    // Reception counter + world globe + open laptop + trash bin
+    drawTopDownSprite(ctx, 'globe', x + 154, y + 68, 18, 34);
     px(ctx, x + 178, y + 112, 92, 6, 'rgba(0,0,0,0.24)');
     if (!drawAtlasSprite(ctx, 'receptionDesk', x + 176, y + 66, 96, 52)) {
       outlinedBox(ctx, x + 176, y + 76, 92, 26, '#d97706', '#451a03');
     }
     drawTopDownSprite(ctx, 'laptop_open', x + 214, y + 64, 20, 20);
-    drawTopDownSprite(ctx, 'trash_bin', x + 272, y + 86, 18, 18);
+    drawTopDownSprite(ctx, 'trash_bin', x + 274, y + 86, 18, 18);
   }
 
   drawCopaInterior(ctx, x, y, tick) {
-    // Woven kitchen runner mat + wall clock
-    outlinedBox(ctx, x + 24, y + 84, 152, 16, '#0f766e', '#5eead4');
-    drawTopDownSprite(ctx, 'clock', x + 24, y + 18, 18, 18);
+    // Woven kitchen runner mat + wall clock placed on open right wall
+    outlinedBox(ctx, x + 20, y + 78, 148, 16, '#0f766e', '#5eead4');
+    drawTopDownSprite(ctx, 'clock', x + 272, y + 18, 18, 18);
 
-    // Kitchen sink counter + Red Italian Espresso Bar + Double Stainless Fridge + Water dispenser
-    if (!drawAtlasSprite(ctx, 'kitchenSink', x + 20, y + 36, 92, 48)) {
-      outlinedBox(ctx, x + 20, y + 46, 92, 22, '#e2e8f0', '#475569');
+    // Kitchen sink counter + Espresso Bar + Pastry Case + Double Stainless Fridge + Water dispenser anchored at y + 24..28
+    if (!drawAtlasSprite(ctx, 'kitchenSink', x + 16, y + 28, 88, 48)) {
+      outlinedBox(ctx, x + 16, y + 38, 88, 22, '#e2e8f0', '#475569');
     }
-    if (!drawAtlasSprite(ctx, 'espressoBar', x + 116, y + 36, 62, 48)) {
-      outlinedBox(ctx, x + 116, y + 40, 26, 30, '#ef4444', '#7f1d1d');
+    if (!drawAtlasSprite(ctx, 'espressoBar', x + 108, y + 28, 58, 48)) {
+      outlinedBox(ctx, x + 108, y + 32, 26, 30, '#ef4444', '#7f1d1d');
     }
     // Animated espresso steam
-    px(ctx, x + 134, y + 34 - (tick % 3), 3, 3, 'rgba(248, 250, 252, 0.75)');
-    drawAtlasSprite(ctx, 'fridge', x + 182, y + 32, 54, 52);
-    if (!drawTopDownSprite(ctx, 'water_dispenser', x + 242, y + 38, 22, 42)) {
-      drawAtlasSprite(ctx, 'waterCooler', x + 242, y + 38, 22, 42);
+    px(ctx, x + 126, y + 26 - (tick % 3), 3, 3, 'rgba(248, 250, 252, 0.75)');
+    drawTopDownSprite(ctx, 'pastry_case', x + 170, y + 32, 20, 40);
+    drawAtlasSprite(ctx, 'fridge', x + 194, y + 24, 50, 52);
+    if (!drawTopDownSprite(ctx, 'water_dispenser', x + 248, y + 28, 20, 42)) {
+      drawAtlasSprite(ctx, 'waterCooler', x + 248, y + 28, 20, 42);
     }
-    drawTopDownSprite(ctx, 'trash_bin', x + 270, y + 58, 18, 18);
+    drawTopDownSprite(ctx, 'trash_bin', x + 272, y + 52, 18, 18);
     drawPottedPlant(ctx, x + 280, y + 98, true);
 
-    // Communal oak dining table with chairs + Ghostpixxells Top-Down pixel dishes + coffee mug
+    // Communal oak dining table with chairs + Top-Down pixel dishes + coffee mug
     for (let sx = x + 78; sx < x + 224; sx += 34) {
       outlinedBox(ctx, sx, y + 106, 18, 10, '#b45309', '#451a03');
       px(ctx, sx + 2, y + 107, 14, 3, '#f59e0b');
@@ -1590,17 +1822,27 @@ export class OfficeCanvasRenderer {
   }
 
   drawLoungeInterior(ctx, x, y, pal, tick, unlocked, activeCircles) {
-    // Panoramic glowing Coral-Reef Aquarium built into Lounge wall
-    drawAtlasSprite(ctx, 'aquarium', x + 14, y + 16, 62, 36);
-    px(ctx, x + 16, y + 48, 58, 10, 'rgba(56, 189, 248, 0.22)');
+    // Panoramic glowing Coral-Reef Aquarium built into Lounge left wall (x+16..76)
+    drawAtlasSprite(ctx, 'aquarium', x + 16, y + 16, 60, 34);
+    px(ctx, x + 18, y + 46, 56, 8, 'rgba(56, 189, 248, 0.22)');
+
+    // Wall-mounted Lounge TV on north wall (x+92..140, y+18..42)
+    const tvCircle = activeCircles.find((c) => c.kind === 'tv');
+    drawLoungeTV(ctx, x + 116, y + 18, tick, tvCircle?.show || 'futebol', true);
+
+    // Tall bookshelf & 3 arcade cabinets anchored along right north wall at y + 24..28
+    drawBookcase(ctx, x + 150, y + 24);
+    drawArcadeCabinet(ctx, x + 198, y + 28, tick, '#5b21b6', 'arcade_main');
+    drawArcadeCabinet(ctx, x + 228, y + 28, tick + 3, '#7c3aed', 'arcade_pinball');
+    drawArcadeCabinet(ctx, x + 258, y + 28, tick + 5, '#0284c7', 'arcade_main');
 
     // Geometric teal & gold bordered Lounge rug
-    outlinedBox(ctx, x + 18, y + 88, 134, 100, '#0f766e', '#14b8a6');
-    outlinedBox(ctx, x + 22, y + 92, 126, 92, '#115e59', '#5eead4');
-    px(ctx, x + 30, y + 100, 110, 76, '#134e4a');
+    if (!drawTopDownSprite(ctx, 'rug_green', x + 18, y + 88, 134, 100)) {
+      outlinedBox(ctx, x + 18, y + 88, 134, 100, '#0f766e', '#14b8a6');
+      outlinedBox(ctx, x + 22, y + 92, 126, 92, '#115e59', '#5eead4');
+      px(ctx, x + 30, y + 100, 110, 76, '#134e4a');
+    }
 
-    const tvCircle = activeCircles.find((c) => c.kind === 'tv');
-    drawLoungeTV(ctx, x + 108, y + 46, tick, tvCircle?.show || 'futebol', true);
     drawSofa(ctx, x + 42, y + 132, 84, 26, '#3b82f6');
     // Top-Down coffee table + colorful poufs
     if (!drawTopDownSprite(ctx, 'coffee_table', x + 58, y + 102, 48, 22)) {
@@ -1611,17 +1853,13 @@ export class OfficeCanvasRenderer {
     outlinedBox(ctx, x + 76, y + 170, 16, 14, '#3b82f6', '#1e3a8a');
     outlinedBox(ctx, x + 106, y + 170, 16, 14, '#eab308', '#713f12');
 
-    drawBookcase(ctx, x + 164, y + 46);
-    drawArcadeCabinet(ctx, x + 206, y + 42, tick, '#5b21b6', 'arcade_main');
-    drawArcadeCabinet(ctx, x + 238, y + 42, tick + 3, '#7c3aed', 'arcade_pinball');
-    drawArcadeCabinet(ctx, x + 268, y + 42, tick + 5, '#0284c7', 'arcade_main');
     drawTopDownSprite(ctx, 'coffee_table', x + 162, y + 108, 42, 22);
     drawTopDownSprite(ctx, 'mug', x + 175, y + 104, 16, 16);
     drawPottedPlant(ctx, x + 176, y + 148, true);
 
     const ppActive = activeCircles.some((c) => c.kind === 'pingpong');
-    drawPingPongTable(ctx, x + 230, y + 162, tick, ppActive);
-    drawFloorLamp(ctx, x + 26, y + 72, pal.isNight);
+    drawPingPongTable(ctx, x + 232, y + 162, tick, ppActive);
+    drawFloorLamp(ctx, x + 24, y + 72, pal.isNight);
   }
 
   drawRestRoomInterior(ctx, x, y, w, h, pal, tick) {
@@ -1633,43 +1871,49 @@ export class OfficeCanvasRenderer {
     outlinedBox(ctx, x + 20, y + 64, 190, 130, '#312e81', '#818cf8');
     px(ctx, x + 26, y + 70, 178, 118, '#1e1b4b');
 
-    // Wall clock, bookshelf, mini cactus/plant & warm floor lamp
-    drawTopDownSprite(ctx, 'clock', x + 118, y + 18, 18, 18);
-    drawBookcase(ctx, x + w - 54, y + 46);
+    // Wall clock, bookshelf anchored at y + 24, mini cactus/plant & warm floor lamp
+    drawTopDownSprite(ctx, 'clock', x + 114, y + 18, 18, 18);
+    drawBookcase(ctx, x + w - 54, y + 24);
     drawFloorLamp(ctx, x + 22, y + 152, true);
-    drawPottedPlant(ctx, x + 232, y + 92, true);
-    drawPottedPlant(ctx, x + w - 28, y + h - 32);
+    drawPottedPlant(ctx, x + 236, y + 96, true);
+    drawPottedPlant(ctx, x + w - 26, y + h - 30);
 
-    // 3 Top-Down 3/4 Nap Daybeds with wooden frames, soft pillows & colored blankets
-    const bedColors = [
-      { blanket: '#0d9488', fold: '#5eead4', edge: '#115e59' },
-      { blanket: '#4f46e5', fold: '#a5b4fc', edge: '#312e81' },
-      { blanket: '#059669', fold: '#6ee7b7', edge: '#065f46' },
+    // 3 Top-Down 3/4 Nap Daybeds (using real pixel-art bed_1, bed_2, bed_3 sprites, with procedural fallback)
+    const bedConfigs = [
+      { key: 'bed_1', blanket: '#0d9488', fold: '#5eead4', edge: '#115e59' },
+      { key: 'bed_2', blanket: '#4f46e5', fold: '#a5b4fc', edge: '#312e81' },
+      { key: 'bed_3', blanket: '#059669', fold: '#6ee7b7', edge: '#065f46' },
     ];
-    bedColors.forEach((bc, idx) => {
+    bedConfigs.forEach((bc, idx) => {
       const bx0 = x + 22 + idx * 68;
       const by0 = y + 66;
       px(ctx, bx0 + 2, by0 + 58, 40, 5, 'rgba(0,0,0,0.28)');
-      outlinedBox(ctx, bx0, by0, 44, 58, '#78350f', '#2b1b0e');
-      outlinedBox(ctx, bx0 + 3, by0 + 4, 38, 50, '#f1f5f9', '#334155');
-      outlinedBox(ctx, bx0 + 7, by0 + 7, 30, 11, '#ffffff', '#94a3b8');
-      outlinedBox(ctx, bx0 + 3, by0 + 21, 38, 33, bc.blanket, bc.edge);
-      px(ctx, bx0 + 4, by0 + 22, 36, 4, bc.fold);
+      if (!drawTopDownSprite(ctx, bc.key, bx0, by0, 44, 60)) {
+        outlinedBox(ctx, bx0, by0, 44, 58, '#78350f', '#2b1b0e');
+        outlinedBox(ctx, bx0 + 3, by0 + 4, 38, 50, '#f1f5f9', '#334155');
+        outlinedBox(ctx, bx0 + 7, by0 + 7, 30, 11, '#ffffff', '#94a3b8');
+        outlinedBox(ctx, bx0 + 3, by0 + 21, 38, 33, bc.blanket, bc.edge);
+        px(ctx, bx0 + 4, by0 + 22, 36, 4, bc.fold);
+      }
     });
 
-    // Meditation / reading zen mat & soft floor cushions (left of central walkway)
+    // Meditation / reading zen mat, throw cushions & sleeping office cat
     outlinedBox(ctx, x + 42, y + 142, 82, 50, '#0f766e', '#5eead4');
     px(ctx, x + 46, y + 146, 74, 42, '#134e4a');
-    for (const [cx0, cy0, fill, edge] of [
-      [x + 66, y + 168, '#818cf8', '#312e81'],
-      [x + 104, y + 168, '#f472b6', '#831843'],
-    ]) {
-      px(ctx, cx0 - 11, cy0 + 8, 22, 4, 'rgba(0,0,0,0.22)');
-      outlinedBox(ctx, cx0 - 12, cy0 - 10, 24, 20, fill, edge);
-      px(ctx, cx0 - 8, cy0 - 6, 16, 6, 'rgba(255,255,255,0.25)');
+    if (!drawTopDownSprite(ctx, 'cushions_triple', x + 56, y + 154, 54, 26)) {
+      for (const [cx0, cy0, fill, edge] of [
+        [x + 66, y + 168, '#818cf8', '#312e81'],
+        [x + 104, y + 168, '#f472b6', '#831843'],
+      ]) {
+        px(ctx, cx0 - 11, cy0 + 8, 22, 4, 'rgba(0,0,0,0.22)');
+        outlinedBox(ctx, cx0 - 12, cy0 - 10, 24, 20, fill, edge);
+        px(ctx, cx0 - 8, cy0 - 6, 16, 6, 'rgba(255,255,255,0.25)');
+      }
     }
+    drawTopDownSprite(ctx, 'cat_sleeping', x + 154, y + 168, 20, 20);
 
-    // Coffee table + tea mug + 3rd cushion on right chill corner
+    // Cozy oval teal rug + coffee table + tea mug + 3rd cushion on right chill corner
+    drawTopDownSprite(ctx, 'rug_round_teal', x + 188, y + 168, 56, 28);
     if (!drawTopDownSprite(ctx, 'coffee_table', x + 194, y + 148, 44, 22)) {
       outlinedBox(ctx, x + 194, y + 148, 44, 22, '#c88a51', '#451a03');
     }
@@ -1684,48 +1928,64 @@ export class OfficeCanvasRenderer {
   drawProjectRoomInterior(ctx, room, pal, tick, unlocked) {
     const { x, y, w, h, members = [], kind } = room;
     const isModern = isGeminiKind(kind);
+    const isCc = kind === 'claude-code';
+    const hasWallPlaque = isModern || isCc;
 
     // Warm bordered studio carpet
     if (pal.christmas) {
-      outlinedBox(ctx, x + 28, y + 66, w - 56, h - 88, '#991b1b', '#f59e0b');
+      outlinedBox(ctx, x + 44, y + 70, w - 88, h - 94, '#991b1b', '#f59e0b');
     } else if (isModern) {
-      outlinedBox(ctx, x + 28, y + 66, w - 56, h - 88, 'rgba(30, 41, 59, 0.55)', 'rgba(139, 92, 246, 0.45)');
-      px(ctx, x + 32, y + 70, w - 64, h - 96, 'rgba(15, 23, 42, 0.35)');
+      outlinedBox(ctx, x + 44, y + 70, w - 88, h - 94, 'rgba(30, 41, 59, 0.55)', 'rgba(139, 92, 246, 0.45)');
+      px(ctx, x + 48, y + 74, w - 96, h - 102, 'rgba(15, 23, 42, 0.35)');
+    } else if (isCc) {
+      outlinedBox(ctx, x + 44, y + 70, w - 88, h - 94, 'rgba(67, 20, 7, 0.38)', 'rgba(251, 146, 60, 0.52)');
+      px(ctx, x + 48, y + 74, w - 96, h - 102, 'rgba(124, 45, 18, 0.22)');
     } else {
-      outlinedBox(ctx, x + 28, y + 66, w - 56, h - 88, 'rgba(120, 53, 15, 0.24)', 'rgba(217, 119, 6, 0.45)');
-      px(ctx, x + 32, y + 70, w - 64, h - 96, 'rgba(180, 83, 9, 0.16)');
+      outlinedBox(ctx, x + 44, y + 70, w - 88, h - 94, 'rgba(120, 53, 15, 0.24)', 'rgba(217, 119, 6, 0.45)');
+      px(ctx, x + 48, y + 74, w - 96, h - 102, 'rgba(180, 83, 9, 0.16)');
     }
 
-    // Top-Down whiteboard, optional Gemini wall plaque, clock, filing cabinet, server rack, bookcase, printer & trash bin
-    if (!drawTopDownSprite(ctx, 'whiteboard', x + 22, y + 18, 44, 42)) {
-      drawAtlasSprite(ctx, 'whiteboard', x + 18, y + 24, 72, 24);
+    // North wall & tall furniture with non-overlapping X coordinates across w = 304:
+    // whiteboard (x+16..58), optional ✦ GEMINI / ◆ CLAUDE (x+68..134), clock (x+146..164 or x+96..114),
+    // filing_cabinet (x+182..202, y+24), serverRack (x+214..236, y+24), bookshelf (x+250..290, y+24)
+    if (!drawTopDownSprite(ctx, 'whiteboard', x + 16, y + 16, 42, 38)) {
+      drawAtlasSprite(ctx, 'whiteboard', x + 16, y + 20, 52, 22);
     }
     if (isModern) {
-      outlinedBox(ctx, x + 76, y + 26, 68, 15, '#170f2e', '#7c3aed');
+      outlinedBox(ctx, x + 68, y + 21, 66, 15, '#170f2e', '#7c3aed');
       ctx.fillStyle = '#e9d5ff';
       ctx.font = 'bold 8.5px Inter, Consolas, sans-serif';
-      ctx.fillText('✦ GEMINI', x + 86, y + 34);
+      ctx.fillText('✦ GEMINI', x + 78, y + 29);
+    } else if (isCc) {
+      outlinedBox(ctx, x + 68, y + 21, 66, 15, '#291509', '#fb923c');
+      ctx.fillStyle = '#fed7aa';
+      ctx.font = 'bold 8.5px Inter, Consolas, sans-serif';
+      ctx.fillText('◆ CLAUDE', x + 78, y + 29);
     }
-    drawTopDownSprite(ctx, 'clock', x + (isModern ? 154 : 106), y + 18, 18, 18);
-    drawTopDownSprite(ctx, 'filing_cabinet', x + (isModern ? 182 : 150), y + 20, 20, 40);
-    if (drawAtlasSprite(ctx, 'serverRack', x + 214, y + 20, 22, 42)) {
+    drawTopDownSprite(ctx, 'clock', x + (hasWallPlaque ? 146 : 96), y + 18, 18, 18);
+    drawTopDownSprite(ctx, 'filing_cabinet', x + 182, y + 24, 20, 40);
+    if (drawAtlasSprite(ctx, 'serverRack', x + 214, y + 24, 22, 42)) {
       const ledColor = isModern
         ? tick % 2 === 0
           ? '#c084fc'
           : '#38bdf8'
-        : tick % 2 === 0
-          ? '#00d992'
-          : '#38bdf8';
-      px(ctx, x + 218, y + 28 + (tick % 4) * 5, 3, 2, ledColor);
+        : isCc
+          ? tick % 2 === 0
+            ? '#fb923c'
+            : '#facc15'
+          : tick % 2 === 0
+            ? '#00d992'
+            : '#38bdf8';
+      px(ctx, x + 218, y + 32 + (tick % 4) * 5, 3, 2, ledColor);
     }
-    drawBookcase(ctx, x + w - 54, y + 46);
-    drawFloorLamp(ctx, x + 18, y + 68, pal.isNight);
-    drawTopDownSprite(ctx, 'printer', x + 10, y + 116, 20, 20);
-    drawTopDownSprite(ctx, 'trash_bin', x + w - 26, y + 116, 16, 16);
-    drawPottedPlant(ctx, x + w - 24, y + h - 30);
+    drawBookcase(ctx, x + w - 54, y + 24);
+    drawFloorLamp(ctx, x + 18, y + 76, pal.isNight);
+    drawTopDownSprite(ctx, 'printer', x + 14, y + 120, 20, 20);
+    drawTopDownSprite(ctx, 'trash_bin', x + w - 26, y + 120, 16, 16);
+    drawPottedPlant(ctx, x + w - 24, y + h - 28);
 
     if (unlocked.has('aquarium')) {
-      drawAtlasSprite(ctx, 'aquarium', x + 14, y + h - 46, 54, 34);
+      drawAtlasSprite(ctx, 'aquarium', x + 8, y + h - 42, 40, 26);
     }
 
     const deskSlots = this.getProjectDeskSlots(room);
@@ -1744,7 +2004,22 @@ export class OfficeCanvasRenderer {
                 : isModern
                   ? '#c084fc'
                   : '#57c1ff';
+      const isWorking = Boolean(
+        occupant &&
+          !occupant.sleeping &&
+          !['idle', 'done', 'dreaming', 'offline'].includes(occupant.state)
+      );
       drawWorkstation(ctx, slot.deskX, slot.deskY, scrColor, tick, Boolean(occupant && !occupant.sleeping), isModern);
+      if (isWorking) {
+        const sparkColors = ['#38bdf8', '#c084fc', '#00d992'];
+        for (let s = 0; s < 3; s += 1) {
+          const phase = (tick + i * 3 + s * 2) % 8;
+          const sx = slot.deskX + 23 + s * 7 + ((phase % 2) === 0 ? 1 : -1);
+          const sy = slot.deskY - 21 - phase * 1.6;
+          const sz = s === 1 && phase < 4 ? 3 : 2;
+          px(ctx, sx, sy, sz, sz, sparkColors[(s + i) % sparkColors.length]);
+        }
+      }
       drawOfficeChair(ctx, slot.seatX, slot.seatY, slot.seatY < slot.deskY);
     }
   }
@@ -1752,10 +2027,10 @@ export class OfficeCanvasRenderer {
   getProjectDeskSlots(room) {
     const { x, y } = room;
     return [
-      { deskX: x + 46, deskY: y + 92, seatX: x + 78, seatY: y + 80 },
-      { deskX: x + 182, deskY: y + 92, seatX: x + 214, seatY: y + 80 },
-      { deskX: x + 46, deskY: y + 156, seatX: x + 78, seatY: y + 174 },
-      { deskX: x + 182, deskY: y + 156, seatX: x + 214, seatY: y + 174 },
+      { deskX: x + 52, deskY: y + 92, seatX: x + 84, seatY: y + 80 },
+      { deskX: x + 178, deskY: y + 92, seatX: x + 210, seatY: y + 80 },
+      { deskX: x + 52, deskY: y + 156, seatX: x + 84, seatY: y + 174 },
+      { deskX: x + 178, deskY: y + 156, seatX: x + 210, seatY: y + 174 },
     ];
   }
 
@@ -1778,20 +2053,59 @@ export class OfficeCanvasRenderer {
             : '#a855f7';
       px(ctx, px0 + 1, py0 + 1, podW - 2, 1, 'rgba(255,255,255,0.08)');
       px(ctx, px0, py0, 4, podH, kindColor);
-      const led = !repo.exists ? '#62666d' : repo.dirtyCount > 0 ? '#ffc533' : '#00d992';
-      px(ctx, px0 + podW - 11, py0 + 7, 5, 5, led);
+
+      const dirty = Number(repo.dirtyCount || 0);
+      const led = !repo.exists ? '#62666d' : dirty > 3 ? '#f43f5e' : dirty > 0 ? '#ffc533' : '#00d992';
+
+      // GitCity-inspired mini pixel server tower on right side of pod (3 to 6 lit floors)
+      const seedStr = String(repo.lastCommitHash || repo.name || idx);
+      let seed = 0;
+      for (let k = 0; k < seedStr.length; k += 1) {
+        seed = (seed * 31 + seedStr.charCodeAt(k)) >>> 0;
+      }
+      const floors = 3 + (seed % 4);
+      const towerW = 16;
+      const towerH = floors * 5 + 4;
+      const tx0 = px0 + podW - towerW - 6;
+      const ty0 = py0 + podH - towerH - 4;
+      outlinedBox(ctx, tx0, ty0, towerW, towerH, '#161922', '#2d3342');
+      px(ctx, tx0 + 6, ty0 - 4, 4, 3, '#2d3342');
+      px(ctx, tx0 + 7, ty0 - 6, 2, 2, led);
+      for (let f = 0; f < floors; f += 1) {
+        const fy = ty0 + 3 + f * 5;
+        const winColorA = (seed + f) % 3 === 0 ? '#fde047' : kindColor;
+        const winColorB = (seed + f) % 2 === 0 ? '#38bdf8' : kindColor;
+        px(ctx, tx0 + 3, fy, 4, 2, winColorA);
+        px(ctx, tx0 + 9, fy, 4, 2, winColorB);
+      }
 
       ctx.fillStyle = kindColor;
       ctx.font = 'bold 8.5px Inter, Consolas, sans-serif';
-      ctx.fillText(repo.kind === 'github' ? 'GH' : repo.kind === 'git-local' ? 'GIT' : 'PRJ', px0 + 9, py0 + 14);
+      ctx.fillText(repo.kind === 'github' ? 'GH' : repo.kind === 'git-local' ? 'GIT' : 'PRJ', px0 + 8, py0 + 13);
 
       ctx.fillStyle = '#f7f8f8';
-      ctx.font = '600 10px Inter, "Segoe UI", sans-serif';
-      ctx.fillText(repo.name.slice(0, 14), px0 + 34, py0 + 14);
+      ctx.font = '600 9.5px Inter, "Segoe UI", sans-serif';
+      ctx.fillText(repo.name.slice(0, 12), px0 + 30, py0 + 13);
 
       ctx.fillStyle = '#8a8f98';
-      ctx.font = '9px Inter, Consolas, sans-serif';
-      ctx.fillText((repo.branch || repo.sourceProjectName || 'projeto').slice(0, 19), px0 + 9, py0 + 34);
+      ctx.font = '8.5px Inter, Consolas, sans-serif';
+      ctx.fillText((repo.branch || repo.sourceProjectName || 'main').slice(0, 14), px0 + 8, py0 + 25);
+
+      // Farol-inspired status & impact badge
+      const badgeText = dirty === 0 ? 'LIMPO' : `IMPACTO · ${dirty} arq`;
+      const badgeColor = dirty === 0 ? '#00d992' : dirty > 3 ? '#f43f5e' : '#ffc533';
+      const badgeBg =
+        dirty === 0
+          ? 'rgba(6, 95, 70, 0.55)'
+          : dirty > 3
+            ? 'rgba(127, 29, 29, 0.65)'
+            : 'rgba(120, 53, 15, 0.65)';
+      const badgeW = dirty === 0 ? 40 : 76;
+      px(ctx, px0 + 8, py0 + 32, badgeW, 11, badgeBg);
+      px(ctx, px0 + 8, py0 + 32, 2, 11, badgeColor);
+      ctx.fillStyle = badgeColor;
+      ctx.font = 'bold 7.5px Inter, Consolas, sans-serif';
+      ctx.fillText(badgeText, px0 + 13, py0 + 40);
 
       this.hitboxes.push({ type: 'repo', x: px0, y: py0, w: podW, h: podH, repo });
     });
@@ -1810,7 +2124,7 @@ export class OfficeCanvasRenderer {
     drawSpeechBubble(ctx, cx, cy - 22, 'Construindo sala!', 'waiting');
   }
 
-  drawAllAgents(ctx, layout, roomsById, pal, tick, now) {
+  stepAgentMotions(layout, roomsById) {
     const { allRooms, corridorMidY, commonAnchors } = layout;
     const restBeds = commonAnchors?.restBeds || [];
     const restChill = commonAnchors?.restChill || [];
@@ -1825,15 +2139,21 @@ export class OfficeCanvasRenderer {
         const slot = slots[idx % slots.length];
         const extraOffset = Math.floor(idx / slots.length) * 18;
         const canSocialize = (agent.state === 'idle' || agent.state === 'done') && !agent.sleeping;
+        const rawSocialTarget = this.social ? this.social.getTargetForAgent(agent.id) : null;
         const socialTarget =
-          canSocialize && this.social ? this.social.getTargetForAgent(agent.id) : null;
+          rawSocialTarget?.circleKind === 'standup' || canSocialize ? rawSocialTarget : null;
 
         let targetRoom = room;
         let targetX = slot.seatX + extraOffset;
         let targetY = slot.seatY;
         let seated = true;
 
-        if (agent.sleeping) {
+        if (socialTarget?.circleKind === 'standup' && roomsById.has(socialTarget.roomId)) {
+          targetRoom = roomsById.get(socialTarget.roomId);
+          targetX = socialTarget.x;
+          targetY = socialTarget.y;
+          seated = false;
+        } else if (agent.sleeping) {
           if (restBeds.length > 0 && roomsById.has('common:descanso')) {
             const bed = restBeds[sleepIdx % restBeds.length];
             sleepIdx += 1;
@@ -1870,7 +2190,7 @@ export class OfficeCanvasRenderer {
             h = (h * 31 + agent.id.charCodeAt(k)) >>> 0;
           }
           const spots = [
-            ...(restChill.map((c) => ({ ...c, seated: true }))),
+            ...restChill.map((c) => ({ ...c, seated: true })),
             { roomId: 'common:copa', x: (roomsById.get('common:copa')?.x || room.x) + 110 + (idx % 3) * 34, y: (roomsById.get('common:copa')?.y || room.y) + 140, seated: false },
             { roomId: 'common:lounge', x: (roomsById.get('common:lounge')?.x || room.x) + 84 + (idx % 2) * 30, y: (roomsById.get('common:lounge')?.y || room.y) + 136, seated: true },
             { roomId: 'common:recepcao', x: (roomsById.get('common:recepcao')?.x || room.x) + 86 + (idx % 2) * 32, y: (roomsById.get('common:recepcao')?.y || room.y) + 144, seated: true },
@@ -1911,7 +2231,10 @@ export class OfficeCanvasRenderer {
     }
 
     renderQueue.sort((a, b) => a.y - b.y);
+    return renderQueue;
+  }
 
+  drawAllAgents(ctx, renderQueue, pal, tick, now) {
     for (const item of renderQueue) {
       const { agent, next, seated, socialTarget } = item;
       const personality = getAgentPersonality(agent);
@@ -1939,27 +2262,67 @@ export class OfficeCanvasRenderer {
         shellElapsedSec,
       });
 
-      if (agent.state === 'subagents' && agent.subagentDetails?.length) {
-        agent.subagentDetails.slice(0, 2).forEach((sub, sIdx) => {
-          const sx = next.x + (sIdx === 0 ? -32 : 32);
-          const sy = next.y + 8;
+      if ((agent.state === 'subagents' || agent.subagentDetails?.length) && agent.subagentDetails?.length) {
+        const subOffsets = [
+          [-32, 8],
+          [32, 8],
+          [0, -32],
+        ];
+        agent.subagentDetails.slice(0, 3).forEach((sub, sIdx) => {
+          const [ox, oy] = subOffsets[sIdx] || [32, 8];
+          const sx = next.x + ox;
+          const sy = next.y + oy;
+
+          // Zoetrope-inspired animated dashed glowing /swarm connection link + traveling data pulse
+          ctx.save();
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.28)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(next.x, next.y - 4);
+          ctx.lineTo(sx, sy - 4);
+          ctx.stroke();
+
+          ctx.strokeStyle = sIdx % 2 === 0 ? '#c084fc' : '#38bdf8';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([3, 3]);
+          ctx.lineDashOffset = -((now * 0.024 + sIdx * 4) % 12);
+          ctx.beginPath();
+          ctx.moveTo(next.x, next.y - 4);
+          ctx.lineTo(sx, sy - 4);
+          ctx.stroke();
+          ctx.restore();
+
+          const pulseT = (now * 0.0016 + sIdx * 0.33) % 1;
+          const dotX = next.x + (sx - next.x) * pulseT;
+          const dotY = next.y - 4 + (sy - next.y) * pulseT;
+          px(ctx, dotX - 2, dotY - 2, 4, 4, 'rgba(56, 189, 248, 0.38)');
+          px(ctx, dotX - 1, dotY - 1, 2, 2, '#f8fafc');
+
           drawChibiAvatar(
             ctx,
             sx,
             sy,
-            { id: sub.id, personaName: sub.name, source: 'antigravity', state: 'coding' },
+            { id: sub.id, personaName: sub.name, source: 'antigravity', state: 'coding', isSubagent: true },
             { tick: tick + sIdx, scale: 0.78, seated: true, christmas: Boolean(pal.christmas) }
           );
           drawNamePill(ctx, sx, sy + 13, sub.name, 'S', '#c084fc');
         });
       }
 
-      const badgeChar = agent.source === 'gemini-web' ? '✦' : 'A';
-      const badgeColor = agent.source === 'gemini-web' ? '#c084fc' : '#57c1ff';
+      const badgeChar =
+        agent.source === 'gemini-web' ? '✦' : agent.source === 'claude-code' ? 'C' : 'A';
+      const badgeColor =
+        agent.source === 'gemini-web'
+          ? '#c084fc'
+          : agent.source === 'claude-code'
+            ? '#fb923c'
+            : '#57c1ff';
       drawNamePill(ctx, next.x, next.y + 15, personality.displayName, badgeChar, badgeColor);
 
       const socialBubble = this.social?.getAgentBubble(agent.id, now);
-      if (agent.state === 'waiting') {
+      if (socialTarget?.circleKind === 'standup' && socialBubble) {
+        drawSpeechBubble(ctx, next.x, next.y - 24, socialBubble.text, socialBubble.kind);
+      } else if (agent.state === 'waiting') {
         drawSpeechBubble(ctx, next.x, next.y - 24, agent.toolSummary || 'Precisa de você!', 'waiting');
       } else if (agent.state === 'dreaming') {
         drawSpeechBubble(ctx, next.x, next.y - 45, 'Consolidando memórias', 'dreaming');

@@ -27,8 +27,8 @@ function formatNumber(n) {
 function buildSummaryText(snapshot) {
   const { stats, agents, bridgeUrl, analytics, progression, projectsAndRepos, alerts } = snapshot;
   const lines = [
-    `Pixel Office v4.0 ativo (${bridgeUrl}) · Lv ${progression?.level || 1} (${formatNumber(progression?.xp)} XP).`,
-    `Agentes: ${stats.total} total (${stats.active} ativos agora · ${stats.antigravityCount} Antigravity · ${stats.geminiWebCount} Gemini Web) · ${projectsAndRepos?.length || 0} repos/projetos.`,
+    `Pixel Office v4.1 ativo (${bridgeUrl}) · Lv ${progression?.level || 1} (${formatNumber(progression?.xp)} XP).`,
+    `Agentes: ${stats.total} total (${stats.active} ativos agora · ${stats.antigravityCount} Antigravity · ${stats.claudeCodeCount || 0} Claude Code · ${stats.geminiWebCount} Gemini Web) · ${projectsAndRepos?.length || 0} repos/projetos.`,
     `Consumo 5h: ${formatNumber(analytics?.window5h?.totalTokens)} tokens · 24h: ${formatNumber(analytics?.window24h?.totalTokens)} tokens (economia de cache: ${analytics?.cacheSavingsPct || 0}% · ~\$${(analytics?.window24h?.estimatedUsd || 0).toFixed(4)}).`,
   ];
   if (alerts && alerts.length > 0) {
@@ -58,7 +58,7 @@ function readAppHtml() {
 }
 
 const server = new Server(
-  { name: 'pixel-office', version: '4.0.0' },
+  { name: 'pixel-office', version: '4.1.0' },
   {
     capabilities: {
       tools: {},
@@ -116,7 +116,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: {
           filter: {
             type: 'string',
-            enum: ['all', 'antigravity', 'gemini-web'],
+            enum: ['all', 'antigravity', 'claude-code', 'gemini-web'],
             description: 'Filtro inicial opcional de plataforma.',
           },
           theme: {
@@ -205,6 +205,42 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
           agentId: {
             type: 'string',
             description: 'ID opcional de um agente específico para entrar em estado Sonhando.',
+          },
+        },
+      },
+    },
+    {
+      name: 'manage_office_kanban',
+      title: 'Gerenciar Kanban do Pixel Office',
+      description:
+        'Lista, adiciona, move ou exclui cartões de tarefas no quadro Kanban do Pixel Office (permite localizar cartões por ID ou por título).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: {
+            type: 'string',
+            enum: ['list', 'add', 'move', 'delete'],
+            default: 'list',
+            description: 'Operação no Kanban: list (padrão), add, move ou delete.',
+          },
+          id: {
+            type: 'string',
+            description:
+              'ID do cartão Kanban (para move/delete; se omitido, pode localizar por substring de title).',
+          },
+          title: {
+            type: 'string',
+            description:
+              'Título da tarefa (para add, ou substring para localizar o cartão em move/delete).',
+          },
+          room: {
+            type: 'string',
+            description: 'Sala ou projeto associado ao cartão (ex.: pixel-office, Geral).',
+          },
+          status: {
+            type: 'string',
+            enum: ['todo', 'doing', 'done'],
+            description: 'Coluna de destino do cartão: todo, doing ou done.',
           },
         },
       },
@@ -299,6 +335,26 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     };
   }
 
+  if (name === 'manage_office_kanban') {
+    const action = String(args.action || 'list').toLowerCase();
+    const snapshot = store.manageKanban({ ...args, action });
+    const kanban = snapshot.prefs?.kanban || [];
+    const lines = [
+      `Kanban do Pixel Office (${kanban.length} ${kanban.length === 1 ? 'tarefa' : 'tarefas'}):`,
+    ];
+    if (kanban.length === 0) {
+      lines.push('- Nenhuma tarefa cadastrada no Kanban.');
+    } else {
+      for (const item of kanban) {
+        lines.push(`- [${item.id}] (${item.status.toUpperCase()}) ${item.title} — sala: ${item.room}`);
+      }
+    }
+    return {
+      content: [{ type: 'text', text: lines.join('\n') }],
+      structuredContent: snapshot,
+    };
+  }
+
   throw new Error(`Unknown tool: ${name}`);
 });
 
@@ -311,7 +367,7 @@ async function main() {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error('[pixel-office] MCP server v4.0 ready on stdio');
+  console.error('[pixel-office] MCP server v4.1 ready on stdio');
 
   const shutdown = async () => {
     try {

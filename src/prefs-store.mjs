@@ -8,7 +8,16 @@ export const DATA_DIR =
 
 const VALID_PETS = new Set(['cyberfox', 'cat', 'dragon', 'robot', 'none']);
 const VALID_THEMES = new Set(['auto', 'day', 'night', 'cyber', 'christmas']);
-const VALID_ROOM_KINDS = new Set(['dev', 'warroom', 'research', 'lounge', 'rest', 'gemini']);
+const VALID_SOUND_PROFILES = new Set(['mute', 'subtle', 'full']);
+const VALID_ROOM_KINDS = new Set([
+  'dev',
+  'warroom',
+  'research',
+  'lounge',
+  'rest',
+  'gemini',
+  'claude-code',
+]);
 const VALID_KANBAN_STATUS = new Set(['todo', 'doing', 'done']);
 const VALID_HAIR_STYLES = new Set([
   'spiky',
@@ -33,8 +42,13 @@ function createDefaultPrefs() {
   return {
     petType: 'cyberfox',
     officeTheme: 'auto',
+    soundProfile: 'subtle',
     socialEnabled: true,
     budgetAlertsEnabled: true,
+    lanEnabled: false,
+    lanPin: '4748',
+    pushWebhookUrl: '',
+    obsidianVaultPath: '',
     customRooms: [],
     roomOverrides: {},
     avatarOverrides: {},
@@ -42,6 +56,26 @@ function createDefaultPrefs() {
     kanban: [],
     extraRepoPaths: [],
   };
+}
+
+function sanitizePin(val, fallback = '4748') {
+  if (val === undefined || val === null) return fallback;
+  const digits = String(val).replace(/\D+/g, '');
+  return digits.length >= 4 ? digits.slice(0, 4) : fallback;
+}
+
+function sanitizeWebhookUrl(val) {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (!trimmed) return '';
+  return /^https?:\/\/\S+$/i.test(trimmed) ? trimmed.slice(0, 320) : '';
+}
+
+function sanitizeVaultPath(val) {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (!trimmed) return '';
+  return path.normalize(trimmed).slice(0, 320);
 }
 
 function clampInt(val, min, max, fallback) {
@@ -84,9 +118,18 @@ export class PrefsStore {
 
     if (VALID_PETS.has(raw.petType)) base.petType = raw.petType;
     if (VALID_THEMES.has(raw.officeTheme)) base.officeTheme = raw.officeTheme;
+    if (VALID_SOUND_PROFILES.has(raw.soundProfile)) base.soundProfile = raw.soundProfile;
     if (typeof raw.socialEnabled === 'boolean') base.socialEnabled = raw.socialEnabled;
     if (typeof raw.budgetAlertsEnabled === 'boolean') {
       base.budgetAlertsEnabled = raw.budgetAlertsEnabled;
+    }
+    if (typeof raw.lanEnabled === 'boolean') base.lanEnabled = raw.lanEnabled;
+    if (raw.lanPin !== undefined) base.lanPin = sanitizePin(raw.lanPin, base.lanPin);
+    if (typeof raw.pushWebhookUrl === 'string') {
+      base.pushWebhookUrl = sanitizeWebhookUrl(raw.pushWebhookUrl);
+    }
+    if (typeof raw.obsidianVaultPath === 'string') {
+      base.obsidianVaultPath = sanitizeVaultPath(raw.obsidianVaultPath);
     }
 
     if (Array.isArray(raw.customRooms)) {
@@ -224,11 +267,26 @@ export class PrefsStore {
     if (VALID_THEMES.has(patch.officeTheme)) {
       this.prefs.officeTheme = patch.officeTheme;
     }
+    if (VALID_SOUND_PROFILES.has(patch.soundProfile)) {
+      this.prefs.soundProfile = patch.soundProfile;
+    }
     if (typeof patch.socialEnabled === 'boolean') {
       this.prefs.socialEnabled = patch.socialEnabled;
     }
     if (typeof patch.budgetAlertsEnabled === 'boolean') {
       this.prefs.budgetAlertsEnabled = patch.budgetAlertsEnabled;
+    }
+    if (typeof patch.lanEnabled === 'boolean') {
+      this.prefs.lanEnabled = patch.lanEnabled;
+    }
+    if (patch.lanPin !== undefined) {
+      this.prefs.lanPin = sanitizePin(patch.lanPin, this.prefs.lanPin);
+    }
+    if (typeof patch.pushWebhookUrl === 'string') {
+      this.prefs.pushWebhookUrl = sanitizeWebhookUrl(patch.pushWebhookUrl);
+    }
+    if (typeof patch.obsidianVaultPath === 'string') {
+      this.prefs.obsidianVaultPath = sanitizeVaultPath(patch.obsidianVaultPath);
     }
     if (patch.budgets && typeof patch.budgets === 'object') {
       const merged = { ...this.prefs.budgets, ...patch.budgets };

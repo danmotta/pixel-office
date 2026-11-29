@@ -15,9 +15,11 @@ $officeZipPath = Join-Path $dlDir 'modern-office-tileset-16x16-free-sample.zip'
 $limezuZipPath = Join-Path $dlDir 'Modern_Interiors_Free_v2.2.zip'
 $foodZipPath   = Join-Path $dlDir 'Ghostpixxells_pixelfood.zip'
 $carsZipPath   = Join-Path $dlDir 'Carset Collection.zip'
+$cozyZipPath   = Join-Path $dlDir 'cozy-town-free.zip'
+$kenneyZipPath = Join-Path $dlDir 'kenney_roguelike-modern-city.zip'
 
-foreach ($zp in @($officeZipPath, $limezuZipPath, $foodZipPath, $carsZipPath)) {
-  if (-not (Test-Path $zp)) {
+foreach ($zp in @($officeZipPath, $limezuZipPath, $foodZipPath, $carsZipPath, $cozyZipPath, $kenneyZipPath)) {
+  if (-not [System.IO.File]::Exists($zp)) {
     throw "Pacote obrigatorio nao encontrado: $zp"
   }
 }
@@ -25,7 +27,7 @@ foreach ($zp in @($officeZipPath, $limezuZipPath, $foodZipPath, $carsZipPath)) {
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 $atlasW = 384
-$atlasH = 336
+$atlasH = 384
 $atlas = New-Object System.Drawing.Bitmap($atlasW, $atlasH, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($atlas)
 $g.Clear([System.Drawing.Color]::Transparent)
@@ -61,10 +63,18 @@ function Add-RegionToAtlas([string]$key, [System.Drawing.Bitmap]$src, [int]$sx, 
   $map[$key] = [ordered]@{ x = $dx; y = $dy; w = $sw; h = $sh }
 }
 
+function Copy-Slice([System.Drawing.Bitmap]$src, [int]$sx, [int]$sy, [int]$sw, [int]$sh, [int]$dx, [int]$dy) {
+  $dstRect = New-Object System.Drawing.Rectangle($dx, $dy, $sw, $sh)
+  $srcRect = New-Object System.Drawing.Rectangle($sx, $sy, $sw, $sh)
+  $g.DrawImage($src, $dstRect, $srcRect, [System.Drawing.GraphicsUnit]::Pixel)
+}
+
 $officeZip = [System.IO.Compression.ZipFile]::OpenRead($officeZipPath)
 $limezuZip = [System.IO.Compression.ZipFile]::OpenRead($limezuZipPath)
 $foodZip   = [System.IO.Compression.ZipFile]::OpenRead($foodZipPath)
 $carsZip   = [System.IO.Compression.ZipFile]::OpenRead($carsZipPath)
+$cozyZip   = [System.IO.Compression.ZipFile]::OpenRead($cozyZipPath)
+$kenneyZip = [System.IO.Compression.ZipFile]::OpenRead($kenneyZipPath)
 
 try {
   # Linha 0 (y = 0..16): tiles e itens pequenos 16x16 + mesa de centro 32x16
@@ -171,6 +181,93 @@ try {
     }
   }
 
+  # ---------------------------------------------------------------------------
+  # Novos sprites Top-Down 3/4 de LimeZu Interiors, Cozy Town e Kenney Modern City
+  # ---------------------------------------------------------------------------
+  $limezuInteriors = Open-ZipEntryBitmap $limezuZip 'Modern tiles_Free/Interiors_free/16x16/Interiors_free_16x16.png'
+  $kenneyPacked    = Open-ZipEntryBitmap $kenneyZip 'Tilemap/tilemap_packed.png'
+  try {
+    # Linha 0 extra (y = 0..16, x = 208..368): banco de corredor, floreira, tapete oval, mesa de patio, gato dormindo e almofadas
+    $cozyRow0 = @(
+      @{ key = 'bench';          entry = 'cozy-town-free/sprites/props/1x/bench-wood-down.png';        x = 208; y = 0; w = 32; h = 16 },
+      @{ key = 'planter_pink';   entry = 'cozy-town-free/sprites/props/1x/planter-box-pink.png';       x = 240; y = 0; w = 32; h = 16 },
+      @{ key = 'rug_round_teal'; entry = 'cozy-town-free/sprites/interiors/1x/rug-round-teal.png';     x = 272; y = 0; w = 32; h = 16 },
+      @{ key = 'patio_table';    entry = 'cozy-town-free/sprites/props/1x/terrace-table.png';          x = 304; y = 0; w = 16; h = 16 },
+      @{ key = 'cat_sleeping';   entry = 'cozy-town-free/sprites/interiors/1x/cat-sleeping-orange.png'; x = 320; y = 0; w = 16; h = 16 }
+    )
+    foreach ($ci in $cozyRow0) {
+      $bmp = Open-ZipEntryBitmap $cozyZip $ci.entry
+      try {
+        Add-RegionToAtlas $ci.key $bmp 0 0 $ci.w $ci.h $ci.x $ci.y
+      } finally {
+        $bmp.Dispose()
+      }
+    }
+    Add-RegionToAtlas 'cushions_triple' $limezuInteriors 176 1238 32 16 336 0
+
+    # Linha 1 extra (y = 16..48, x = 288..384): maquina de venda/bebidas, banco estofado e guarda-sol vermelho
+    Add-RegionToAtlas 'vending'         $limezuInteriors 64  288 32 32 288 16
+    Add-RegionToAtlas 'bench_cushioned' $limezuInteriors 128 288 32 32 320 16
+    $umbRed = Open-ZipEntryBitmap $cozyZip 'cozy-town-free/sprites/props/1x/patio-umbrella-red.png'
+    try {
+      Add-RegionToAtlas 'patio_umbrella_red' $umbRed 0 0 32 32 352 16
+    } finally {
+      $umbRed.Dispose()
+    }
+
+    # Linha 2 extra (y = 48..96, x = 208..384): 3 camas/daybeds Top-Down 3/4 (32x48), palmeira interna (32x48) e fonte (48x48)
+    # bed_1 (32x48 em x=208, y=48): Daybed Azul-Ardosia com travesseiro perola e pes de madeira
+    Copy-Slice $limezuInteriors 16  1157 16 12 208 48
+    Copy-Slice $limezuInteriors 48  1157 16 12 224 48
+    Copy-Slice $limezuInteriors 112 1191 32 10 208 60
+    Copy-Slice $limezuInteriors 16  1169 16 11 208 70
+    Copy-Slice $limezuInteriors 48  1169 16 11 224 70
+    Copy-Slice $limezuInteriors 16  1169 16 15 208 81
+    Copy-Slice $limezuInteriors 48  1169 16 15 224 81
+    $map['bed_1'] = [ordered]@{ x = 208; y = 48; w = 32; h = 48 }
+
+    # bed_2 (32x48 em x=240, y=48): Cama Indigo Real com friso dourado e travesseiro perola
+    Copy-Slice $limezuInteriors 80  721  32 12 240 48
+    Copy-Slice $limezuInteriors 112 1192 32 9  240 60
+    Copy-Slice $limezuInteriors 80  741  32 27 240 69
+    $map['bed_2'] = [ordered]@{ x = 240; y = 48; w = 32; h = 48 }
+
+    # bed_3 (32x48 em x=272, y=48): Daybed Caramelo Acolchoada com travesseiro lavanda
+    Copy-Slice $limezuInteriors 112 1158 32 11 272 48
+    Copy-Slice $limezuInteriors 112 1191 32 10 272 59
+    Copy-Slice $limezuInteriors 112 1169 32 12 272 69
+    Copy-Slice $limezuInteriors 112 1169 32 15 272 81
+    $map['bed_3'] = [ordered]@{ x = 272; y = 48; w = 32; h = 48 }
+
+    Add-RegionToAtlas 'plant_palm' $limezuInteriors 208 704 32 48 304 48
+    Add-RegionToAtlas 'fountain'   $kenneyPacked    416 64  48 48 336 48
+
+    # Linha 5 (y = 336..384): guarda-sol menta, tapetes, vitrines de snacks, plantas e sofa de couro
+    $cozyBottom = @(
+      @{ key = 'patio_umbrella_mint'; entry = 'cozy-town-free/sprites/props/1x/patio-umbrella-mint.png';       x = 0;   y = 336; w = 32; h = 32 },
+      @{ key = 'rug_terracotta';      entry = 'cozy-town-free/sprites/interiors/1x/rug-terracotta.png';        x = 32;  y = 336; w = 48; h = 32 },
+      @{ key = 'pastry_case';         entry = 'cozy-town-free/sprites/interiors/1x/counter-case-pastries.png'; x = 208; y = 336; w = 16; h = 32 },
+      @{ key = 'monstera';            entry = 'cozy-town-free/sprites/interiors/1x/monstera.png';              x = 224; y = 336; w = 16; h = 32 },
+      @{ key = 'sofa_leather';        entry = 'cozy-town-free/sprites/interiors/1x/leather-sofa.png';          x = 256; y = 336; w = 32; h = 16 }
+    )
+    foreach ($cb in $cozyBottom) {
+      $bmp = Open-ZipEntryBitmap $cozyZip $cb.entry
+      try {
+        Add-RegionToAtlas $cb.key $bmp 0 0 $cb.w $cb.h $cb.x $cb.y
+      } finally {
+        $bmp.Dispose()
+      }
+    }
+    Add-RegionToAtlas 'rug_crimson'  $limezuInteriors 112 240 64 48 80  336
+    Add-RegionToAtlas 'rug_green'    $limezuInteriors 0   672 48 32 144 336
+    Add-RegionToAtlas 'vending_slim' $limezuInteriors 32  288 16 32 192 336
+    Add-RegionToAtlas 'globe'        $limezuInteriors 208 576 16 32 240 336
+    Add-RegionToAtlas 'snack_shelf'  $limezuInteriors 160 1088 32 48 288 336
+  } finally {
+    $limezuInteriors.Dispose()
+    $kenneyPacked.Dispose()
+  }
+
   $atlas.Save($outPng, [System.Drawing.Imaging.ImageFormat]::Png)
   $json = $map | ConvertTo-Json -Depth 4
   [System.IO.File]::WriteAllText($outMap, $json, [System.Text.UTF8Encoding]::new($false))
@@ -180,6 +277,8 @@ try {
   $limezuZip.Dispose()
   $foodZip.Dispose()
   $carsZip.Dispose()
+  $cozyZip.Dispose()
+  $kenneyZip.Dispose()
   $g.Dispose()
   $atlas.Dispose()
 }
