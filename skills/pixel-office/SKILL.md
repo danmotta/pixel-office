@@ -1,20 +1,20 @@
 ---
 name: pixel-office
 description: >-
-  Abre e consulta o escritório virtual em pixel art (Pixel Office v4.1) para
+  Abre e consulta o escritório virtual em pixel art (Pixel Office v4.2) para
   monitorar sessões do Antigravity, Claude Code, abas do Gemini Web
   (gemini.google.com), repositórios GitHub/Projetos, consumo real 5h/24h/7d com
   burn-rate e previsão de cota, Vida Social e Sala de Descanso, Dormindo vs.
-  Sonhando (reconsolidação de memória), dashboard mobile /mini com PIN na LAN,
-  Pomodoro/Standup, áudio 8-bit/webhooks, relatórios Obsidian/HTML, Kanban e
-  Replay. Use quando o usuário pedir para abrir o Pixel Office, ver o status
+  Sonhando (reconsolidação de memória), PWA mobile leve /mini com QR Code e PIN
+  na LAN (hot-rebind ao vivo), Pomodoro/Standup, áudio 8-bit/webhooks, relatórios
+  Obsidian/HTML, Kanban e Replay. Use quando o usuário pedir para abrir o Pixel Office, ver o status
   visual dos agentes, consolidar memórias, gerenciar o Kanban, gerar relatório
   do dia ou conectar o Gemini Web / Claude Code.
 ---
 
-# Pixel Office v4.1
+# Pixel Office v4.2
 
-O **Pixel Office v4.1** exibe um campus completo em pixel art **Top-Down 3/4** a 60 FPS com HUD flutuante em 1 linha, ícones SVG, vidro fosco leve e Paleta de Comandos (`Ctrl+K`):
+O **Pixel Office v4.2** exibe um campus completo em pixel art **Top-Down 3/4** a 60 FPS com HUD flutuante em 1 linha, ícones SVG, vidro fosco leve, Paleta de Comandos (`Ctrl+K`) e **PWA mobile leve `/mini`** (~20–60 KiB) pareável por **QR Code LAN** nas Configurações:
 - **Campus & Salas:** Recepção, Copa, **Sala de Descanso** (camas/almofadas zen para agentes ociosos), Banheiros, Lounge (TV, pingue-pongue e fliperamas), corredor central, salas dinâmicas do **Antigravity** e **Claude Code** (`~/.claude/projects` + `POST /api/external-event` com linhas animadas de `/swarm` e painel de arquivos tocados), estúdio **Gemini Web** (`gemini.google.com`) e hub **GitHub & Projetos** (torres GitCity + badges de risco Farol + Difftour);
 - **Limites Reais, Burn-Rate & Previsão:** calibrado por padrão em `6M/5h · 15M/24h · 80M/7d · 100t Gemini Web` (presets `Meu ritmo`, `AI Pro`, `Ultra` e `Sem teto`), countdown de reset, taxa de queima (burn-rate), previsão de cota e quebra por modelo LLM;
 - **Dormindo vs. Sonhando:** `Dormindo` indica avatares ociosos (`Zzz`); `Sonhando` (`💭`) representa a reconsolidação de memórias e limpeza de registros antigos (botão **Sonhar** ou `consolidate_office_memory`);
@@ -33,7 +33,7 @@ O **Pixel Office v4.1** exibe um campus completo em pixel art **Top-Down 3/4** a
 
 1. **Dentro do Antigravity:** Pelo botão `+` no painel lateral ou pela barra lateral esquerda em **Pixel Office**, ou chamando `open_pixel_office`.
 2. **No navegador (Desktop):** Em `http://127.0.0.1:4748` (com suporte a **Mini-Pet** flutuante sempre no topo e notificações nativas do Windows).
-3. **No celular / tablet (Touch & LAN):** Em `http://127.0.0.1:4748/mini` (ou via IP da rede local quando o acesso LAN estiver habilitado nas preferências com PIN de 4 dígitos).
+3. **No celular / tablet (PWA leve Touch & LAN):** Em `http://127.0.0.1:4748/mini` ou escaneando o **QR Code** nas Configurações quando o Acesso LAN estiver ativado (com hot-rebind instantâneo, PIN de 4 dígitos e instalação na tela inicial via `manifest.webmanifest`).
 4. **Conectar o Gemini Web (`gemini.google.com`):**
    - Abra `chrome://extensions` (Chrome) ou `edge://extensions` (Edge).
    - Ative **Modo do desenvolvedor** e clique em **Carregar sem compactação**.

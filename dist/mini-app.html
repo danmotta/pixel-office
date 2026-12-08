@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pixel Office" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/mini-icon.svg" />
+  <title>Pixel Office Mini v4.2</title>
+  <style>
+:root {
+  --bg: #0b0c10;
+  --surface: #12141a;
+  --surface-2: #191c24;
+  --border: #262a36;
+  --text: #f3f5f8;
+  --muted: #8e95a5;
+  --accent: #5e6ad2;
+  --accent-soft: rgba(94, 106, 210, 0.2);
+  --green: #3ecf8e;
+  --amber: #f5b942;
+  --red: #f26464;
+  --purple: #b07cf8;
+  --cyan: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Mobile-first 430px shell with docked bottom nav (zero overlap) */
+.mini-shell {
+  height: 100dvh;
+  max-width: 430px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  border-left: 1px solid rgba(255, 255, 255, 0.04);
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+  position: relative;
+}
+
+.mini-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.mini-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mini-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #5e6ad2, #3ecf8e);
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mini-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mini-brand-text strong {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.conn-badge {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.conn-badge.is-live {
+  color: var(--green);
+}
+
+.conn-badge.is-offline {
+  color: var(--amber);
+}
+
+.mini-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.count-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.header-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: #cfd5ff;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mini-main {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 12px 14px 18px;
+}
+
+.mini-tab[hidden] {
+  display: none;
+}
+
+.filter-strip {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.filter-chip {
+  flex: 1;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-chip.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.alerts-box {
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.4);
+  color: #fde3a7;
+  font-size: 12px;
+}
+
+.card-list,
+.bars-stack,
+.models-stack,
+.kanban-stack,
+.repos-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.agent-card,
+.panel-card,
+.kanban-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 12px;
+}
+
+.agent-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agent-name {
+  font-weight: 700;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.state-pill.st-coding,
+.state-pill.st-terminal,
+.state-pill.st-reading {
+  background: rgba(62, 207, 142, 0.16);
+  color: var(--green);
+}
+
+.state-pill.st-thinking,
+.state-pill.st-subagent {
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--cyan);
+}
+
+.state-pill.st-dreaming {
+  background: rgba(176, 124, 248, 0.18);
+  color: var(--purple);
+}
+
+.state-pill.st-error,
+.state-pill.st-waiting {
+  background: rgba(242, 100, 100, 0.16);
+  color: var(--red);
+}
+
+.agent-meta {
+  margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agent-task {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #cbd2e0;
+  background: var(--surface-2);
+  padding: 6px 8px;
+  border-radius: 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.kpi-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.kpi-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.kpi-val {
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.panel-card {
+  margin-bottom: 10px;
+}
+
+.panel-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.panel-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #dbe1ee;
+}
+
+.panel-head-row .panel-title {
+  margin: 0;
+}
+
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.bar-fill.is-warn {
+  background: var(--amber);
+}
+
+.bar-fill.is-danger {
+  background: var(--red);
+}
+
+.meta-line {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.model-row,
+.repo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+}
+
+.model-row:last-child,
+.repo-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.kanban-add-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.kanban-add-form input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.btn-primary {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kanban-col-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 4px 0 2px;
+}
+
+.kanban-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kanban-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.kanban-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mini-btn-sm {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mini-btn-sm.is-danger {
+  color: var(--red);
+}
+
+.actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.action-tile {
+  min-height: 64px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.action-tile.is-accent {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #e6e9ff;
+}
+
+.btn-secondary-full {
+  display: inline-flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.meta-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.empty-msg {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 18px 8px;
+  margin: 0;
+}
+
+.mini-toast {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #1f2433;
+  border: 1px solid var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 20;
+}
+
+.mini-nav {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.nav-btn {
+  min-height: 46px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nav-btn .nav-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.nav-btn.is-active {
+  background: var(--accent-soft);
+  color: #fff;
+}
+
+</style>
+</head>
+<body>
+  <div class="mini-shell">
+    <header class="mini-header">
+      <div class="mini-brand">
+        <span class="mini-logo" aria-hidden="true">PO</span>
+        <div class="mini-brand-text">
+          <strong>Pixel Office</strong>
+          <span id="mini-conn-badge" class="conn-badge is-connecting">Conectando...</span>
+        </div>
+      </div>
+      <div class="mini-header-right">
+        <span id="mini-active-pill" class="count-pill">0 ativos</span>
+        <a href="/" class="header-link" title="Abrir mapa completo">Mapa</a>
+      </div>
+    </header>
+
+    <main class="mini-main" id="mini-main">
+      <!-- TAB 1: AGENTES -->
+      <section class="mini-tab is-active" data-panel="agents" aria-label="Agentes">
+        <div class="filter-strip" role="tablist" aria-label="Filtrar origem">
+          <button type="button" class="filter-chip is-active" data-source="all">Todos</button>
+          <button type="button" class="filter-chip" data-source="antigravity">AG</button>
+          <button type="button" class="filter-chip" data-source="claude-code">CC</button>
+          <button type="button" class="filter-chip" data-source="gemini-web">Gem</button>
+        </div>
+        <div id="mini-alerts-box" class="alerts-box" hidden></div>
+        <div id="mini-agents-list" class="card-list">
+          <p class="empty-msg">Carregando agentes...</p>
+        </div>
+      </section>
+
+      <!-- TAB 2: CONSUMO -->
+      <section class="mini-tab" data-panel="usage" aria-label="Consumo" hidden>
+        <div class="kpi-grid" id="mini-usage-kpis"></div>
+        <div class="panel-card">
+          <h2 class="panel-title">Cotas &amp; Previsão</h2>
+          <div id="mini-usage-bars" class="bars-stack"></div>
+          <p id="mini-burn-line" class="meta-line"></p>
+        </div>
+        <div class="panel-card">
+          <h2 class="panel-title">Por Modelo (7d / 24h)</h2>
+          <div id="mini-models-list" class="models-stack"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: KANBAN -->
+      <section class="mini-tab" data-panel="kanban" aria-label="Kanban" hidden>
+        <form id="mini-kanban-form" class="kanban-add-form">
+          <input id="mini-kanban-input" type="text" maxlength="120" placeholder="Nova tarefa rápida..." autocomplete="off" required />
+          <button type="submit" class="btn-primary">Adicionar</button>
+        </form>
+        <div id="mini-kanban-board" class="kanban-stack"></div>
+      </section>
+
+      <!-- TAB 4: AÇÕES -->
+      <section class="mini-tab" data-panel="actions" aria-label="Ações" hidden>
+        <div class="actions-grid">
+          <button type="button" id="act-dream" class="action-tile is-accent">
+            <span class="act-icon" aria-hidden="true">💭</span>
+            <span>Sonhar</span>
+          </button>
+          <button type="button" id="act-clear-offline" class="action-tile">
+            <span class="act-icon" aria-hidden="true">🧹</span>
+            <span>Limpar offline</span>
+          </button>
+          <button type="button" id="act-refresh-repos" class="action-tile">
+            <span class="act-icon" aria-hidden="true">🔄</span>
+            <span>Atualizar repos</span>
+          </button>
+          <a href="/api/daily-report?format=html&raw=1" target="_blank" rel="noopener" class="action-tile">
+            <span class="act-icon" aria-hidden="true">📊</span>
+            <span>Relatório HTML</span>
+          </a>
+        </div>
+        <div class="panel-card">
+          <div class="panel-head-row">
+            <h2 class="panel-title">GitHub &amp; Projetos</h2>
+            <span id="mini-repos-count" class="meta-pill">0</span>
+          </div>
+          <div id="mini-repos-list" class="repos-stack"></div>
+        </div>
+        <a href="/" class="btn-secondary-full">Abrir Escritório Completo (Desktop)</a>
+      </section>
+    </main>
+
+    <div id="mini-toast" class="mini-toast" role="status" aria-live="polite" hidden></div>
+
+    <footer class="mini-nav" role="navigation" aria-label="Navegação principal">
+      <button type="button" class="nav-btn is-active" data-tab="agents">
+        <span class="nav-icon" aria-hidden="true">👥</span>
+        <span>Agentes</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="usage">
+        <span class="nav-icon" aria-hidden="true">⚡</span>
+        <span>Consumo</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="kanban">
+        <span class="nav-icon" aria-hidden="true">📋</span>
+        <span>Kanban</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="actions">
+        <span class="nav-icon" aria-hidden="true">🎛️</span>
+        <span>Ações</span>
+      </button>
+    </footer>
+  </div>
+  <script>
+(()=>{(function(){try{let t=new URL(window.location.href);if(t.searchParams.has("pin")){t.searchParams.delete("pin");let a=`${t.pathname}${t.search}${t.hash}`;window.history.replaceState({},"",a||"/mini")}}catch{}})();var o={snapshot:null,activeTab:"agents",sourceFilter:"all",eventSource:null,toastTimer:null},s={connBadge:document.getElementById("mini-conn-badge"),activePill:document.getElementById("mini-active-pill"),alertsBox:document.getElementById("mini-alerts-box"),agentsList:document.getElementById("mini-agents-list"),usageKpis:document.getElementById("mini-usage-kpis"),usageBars:document.getElementById("mini-usage-bars"),burnLine:document.getElementById("mini-burn-line"),modelsList:document.getElementById("mini-models-list"),kanbanForm:document.getElementById("mini-kanban-form"),kanbanInput:document.getElementById("mini-kanban-input"),kanbanBoard:document.getElementById("mini-kanban-board"),reposCount:document.getElementById("mini-repos-count"),reposList:document.getElementById("mini-repos-list"),toast:document.getElementById("mini-toast"),actDream:document.getElementById("act-dream"),actClearOffline:document.getElementById("act-clear-offline"),actRefreshRepos:document.getElementById("act-refresh-repos")},T={coding:"Codando",reading:"Lendo",terminal:"Terminal",thinking:"Pensando",subagent:"Subagente",waiting:"Aguardando",done:"Conclu\xEDdo",idle:"Ocioso",dreaming:"Sonhando",error:"Erro",offline:"Offline"},E={antigravity:"AG","claude-code":"CC","gemini-web":"Gem"};function r(e){return String(e??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}function m(e){let t=Number(e||0);return t>=1e6?`${(t/1e6).toFixed(2)}M`:t>=1e3?`${(t/1e3).toFixed(1)}k`:String(Math.round(t))}function L(e){if(!e)return"";let t=Math.max(0,Math.floor((Date.now()-Number(e))/1e3));if(t<60)return`${t}s`;let a=Math.floor(t/60);return a<60?`${a}m`:`${Math.floor(a/60)}h`}function d(e){s.toast&&(s.toast.textContent=e,s.toast.hidden=!1,clearTimeout(o.toastTimer),o.toastTimer=setTimeout(()=>{s.toast.hidden=!0},2600))}function f(e){s.connBadge&&(s.connBadge.className=`conn-badge is-${e}`,s.connBadge.textContent=e==="live"?"Ao vivo":e==="offline"?"Reconectando...":"Conectando...")}function w(e){o.activeTab=e,document.querySelectorAll(".mini-tab").forEach(t=>{let a=t.dataset.panel===e;t.hidden=!a,t.classList.toggle("is-active",a)}),document.querySelectorAll(".nav-btn").forEach(t=>{t.classList.toggle("is-active",t.dataset.tab===e)}),p()}function B(e){let a=(Array.isArray(e.agents)?e.agents:[]).filter(n=>o.sourceFilter==="all"?!0:n.source===o.sourceFilter),i=Array.isArray(e.alerts)?e.alerts:[];if(i.length>0?(s.alertsBox.hidden=!1,s.alertsBox.innerHTML=i.map(n=>`<div>\u26A0\uFE0F ${r(n.message||n)}</div>`).join("")):s.alertsBox.hidden=!0,a.length===0){s.agentsList.innerHTML='<p class="empty-msg">Nenhum agente nesta categoria.</p>';return}s.agentsList.innerHTML=a.map(n=>{let l=n.state||"idle",h=n.sleeping&&l==="idle"?"Dormindo \u{1F4A4}":T[l]||l,v=E[n.source]||n.source||"AG",g=n.personaName?`${n.personaName} \xB7 ${n.title||n.room||""}`:n.title||n.id,c=n.dreamLabel||n.currentTool||n.lastUserInput||"";return`
+        <article class="agent-card">
+          <div class="agent-top">
+            <span class="agent-name">${r(g)}</span>
+            <span class="state-pill st-${r(l)}">${r(h)}</span>
+          </div>
+          <div class="agent-meta">
+            <span>${r(v)}</span>
+            <span>${r(n.room||"Escrit\xF3rio")}</span>
+            ${n.model?`<span>${r(n.model)}</span>`:""}
+            ${n.lastActivityAt?`<span>h\xE1 ${L(n.lastActivityAt)}</span>`:""}
+          </div>
+          ${c?`<div class="agent-task">${r(c)}</div>`:""}
+        </article>
+      `}).join("")}function A(e){let t=e.analytics||{},a=t.window5h||{},i=t.window24h||{},n=t.window7d||{},l=e.prefs?.budgets||{};s.usageKpis.innerHTML=`
+    <div class="kpi-box"><div class="kpi-label">Tokens 24h</div><div class="kpi-val">${m(i.totalTokens)}</div></div>
+    <div class="kpi-box"><div class="kpi-label">Cache salvo</div><div class="kpi-val">${Number(t.cacheSavingsPct||0)}%</div></div>
+    <div class="kpi-box"><div class="kpi-label">Burn-rate</div><div class="kpi-val">${m(t.burnRatePerHour)}/h</div></div>
+    <div class="kpi-box"><div class="kpi-label">Tools 24h</div><div class="kpi-val">${Number(i.toolCalls||0)}</div></div>
+  `;let h=[{label:"Janela 5h",val:Number(a.totalTokens||0),cap:Number(l.tokens5h||6e6)},{label:"Hoje 24h",val:Number(i.totalTokens||0),cap:Number(l.tokens24h||15e6)},{label:"Semanal 7d",val:Number(n.totalTokens||0),cap:Number(l.tokens7d||8e7)}];s.usageBars.innerHTML=h.map(c=>{let b=c.cap>0?Math.min(100,Math.round(c.val/c.cap*100)):0,$=b>=90?"is-danger":b>=75?"is-warn":"";return`
+        <div class="bar-row">
+          <div class="bar-head"><span>${r(c.label)}</span><span>${m(c.val)} / ${m(c.cap)} (${b}%)</span></div>
+          <div class="bar-track"><div class="bar-fill ${$}" style="width:${b}%"></div></div>
+        </div>
+      `}).join("");let v=Number(t.estimatedExhaust5hMs||0);s.burnLine.textContent=v>0?`Previs\xE3o 5h no ritmo atual: ~${(v/36e5).toFixed(1)}h restantes.`:"Sem previs\xE3o de estouro de cota no ritmo atual.";let g=Array.isArray(t.byModel)?t.byModel:[];s.modelsList.innerHTML=g.length===0?'<p class="empty-msg">Nenhum modelo com uso registrado.</p>':g.map(c=>`
+          <div class="model-row">
+            <span>${r(c.model)}</span>
+            <strong>${m(c.totalTokens7d)} <small style="color:var(--muted)">(${m(c.totalTokens24h)} 24h)</small></strong>
+          </div>`).join("")}function S(e){let t=Array.isArray(e.kanban)?e.kanban:[];if(t.length===0){s.kanbanBoard.innerHTML='<p class="empty-msg">Nenhuma tarefa no Kanban ainda.</p>';return}let a=[{key:"todo",label:"A Fazer",next:"doing",nextLabel:"Iniciar"},{key:"doing",label:"Fazendo",next:"done",nextLabel:"Concluir"},{key:"done",label:"Feito",next:"todo",nextLabel:"Reabrir"}];s.kanbanBoard.innerHTML=a.map(i=>{let n=t.filter(l=>(l.column||"todo")===i.key);return n.length===0?"":`
+        <div class="kanban-col-title">${i.label} (${n.length})</div>
+        ${n.map(l=>`
+          <div class="kanban-card">
+            <div class="kanban-card-row">
+              <span class="kanban-card-title">${r(l.title)}</span>
+              <div class="kanban-actions">
+                <button type="button" class="mini-btn-sm" data-k-move="${r(l.id)}" data-k-next="${i.next}">${i.nextLabel}</button>
+                <button type="button" class="mini-btn-sm is-danger" data-k-del="${r(l.id)}" aria-label="Remover">\u2715</button>
+              </div>
+            </div>
+          </div>`).join("")}
+      `}).join("")}function x(e){let t=Array.isArray(e.projectsAndRepos)?e.projectsAndRepos:[];s.reposCount.textContent=String(t.length),s.reposList.innerHTML=t.length===0?'<p class="empty-msg">Nenhum reposit\xF3rio detectado.</p>':t.slice(0,12).map(a=>`
+          <div class="repo-row">
+            <span>${r(a.name)} ${a.branch?`<small style="color:var(--muted)">(${r(a.branch)})</small>`:""}</span>
+            <span class="meta-pill">${a.dirtyCount>0?`${a.dirtyCount} mod`:a.kind}</span>
+          </div>`).join("")}function p(){let e=o.snapshot;if(!e)return;let t=Number(e.stats?.active||0),a=Number(e.stats?.total||0);s.activePill.textContent=`${t}/${a} ativos`,o.activeTab==="agents"&&B(e),o.activeTab==="usage"&&A(e),o.activeTab==="kanban"&&S(e),o.activeTab==="actions"&&x(e)}async function u(e,t={}){let i=await(await fetch(e,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(t)})).json();return i&&i.snapshot&&(o.snapshot=i.snapshot,p()),i}async function k(){try{let e=await fetch("/api/state",{cache:"no-store"});if(!e.ok)throw new Error(`HTTP ${e.status}`);o.snapshot=await e.json(),p()}catch{f("offline")}}function y(){if(o.eventSource)try{o.eventSource.close()}catch{}let e=new EventSource("/api/events");o.eventSource=e,e.onopen=()=>f("live"),e.onmessage=t=>{try{o.snapshot=JSON.parse(t.data),f("live"),p()}catch{}},e.onerror=()=>{f("offline")}}document.querySelectorAll(".nav-btn").forEach(e=>{e.addEventListener("click",()=>w(e.dataset.tab))});document.querySelectorAll(".filter-chip").forEach(e=>{e.addEventListener("click",()=>{o.sourceFilter=e.dataset.source,document.querySelectorAll(".filter-chip").forEach(t=>t.classList.toggle("is-active",t===e)),p()})});s.kanbanForm?.addEventListener("submit",async e=>{e.preventDefault();let t=(s.kanbanInput?.value||"").trim();if(t)try{await u("/api/kanban",{action:"add",title:t,column:"todo"}),s.kanbanInput.value="",d("Tarefa adicionada!")}catch{d("Erro ao adicionar tarefa.")}});s.kanbanBoard?.addEventListener("click",async e=>{let t=e.target.closest("[data-k-move]");if(t){await u("/api/kanban",{action:"move",id:t.dataset.kMove,column:t.dataset.kNext}),d("Tarefa atualizada!");return}let a=e.target.closest("[data-k-del]");a&&(await u("/api/kanban",{action:"delete",id:a.dataset.kDel}),d("Tarefa removida."))});s.actDream?.addEventListener("click",async()=>{await u("/api/consolidate",{}),d("Ciclo Sonhando iniciado! \u{1F4AD}")});s.actClearOffline?.addEventListener("click",async()=>{await u("/api/clear-offline",{}),d("Sess\xF5es offline limpas.")});s.actRefreshRepos?.addEventListener("click",async()=>{d("Atualizando reposit\xF3rios..."),await u("/api/repos/refresh",{}),d("Reposit\xF3rios atualizados!")});document.addEventListener("visibilitychange",()=>{document.visibilityState==="visible"&&(k(),y())});k();y();})();
+
+</script>
+</body>
+</html>

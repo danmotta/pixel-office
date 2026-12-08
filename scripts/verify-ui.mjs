@@ -146,12 +146,25 @@ async function run() {
     'cfg-sound-profile',
     'cfg-lan-enabled',
     'cfg-lan-pin',
+    'cfg-lan-qr-svg',
+    'btn-copy-lan-url',
     'cfg-push-webhook',
     'cfg-obsidian-vault',
   ];
   for (const token of requiredHtmlTokens) {
     assert(html.includes(token), `dist/office-app.html missing required token: ${token}`);
   }
+
+  const miniHtmlPath = path.join(ROOT, 'dist', 'mini-app.html');
+  assert(fs.existsSync(miniHtmlPath), 'dist/mini-app.html does not exist');
+  const miniStat = fs.statSync(miniHtmlPath);
+  const miniHtmlSrc = fs.readFileSync(miniHtmlPath, 'utf8');
+  console.log(
+    `  dist/mini-app.html: ${miniStat.size} bytes (${(miniStat.size / 1024).toFixed(2)} KiB)`
+  );
+  assert(miniStat.size < 150 * 1024, 'dist/mini-app.html exceeds 150 KiB limit');
+  assert(miniHtmlSrc.includes('/manifest.webmanifest'), 'dist/mini-app.html missing manifest link');
+  assert(miniHtmlSrc.includes('mini-nav'), 'dist/mini-app.html missing mini-nav');
 
   assert(fs.existsSync(distServer), 'dist/mcp-server.mjs does not exist');
   const mcpStat = fs.statSync(distServer);
@@ -160,7 +173,7 @@ async function run() {
     `  dist/mcp-server.mjs: ${mcpStat.size} bytes (${(mcpStat.size / 1024).toFixed(2)} KiB)`
   );
   assert(mcpSrc.includes('manage_office_kanban'), 'dist/mcp-server.mjs missing manage_office_kanban');
-  assert(mcpSrc.includes('4.1.0'), 'dist/mcp-server.mjs missing version 4.1.0');
+  assert(mcpSrc.includes('4.2.0'), 'dist/mcp-server.mjs missing version 4.2.0');
 
   console.log('\n=== [4/4] Live HTTP bridge & OfficeStore smoke test ===');
   const hadEvents = fs.existsSync(EVENTS_FILE);
@@ -178,11 +191,12 @@ async function run() {
     const healthRes = await fetch(`${baseUrl}/health`);
     assert(healthRes.status === 200, `/health returned ${healthRes.status}`);
     const health = await healthRes.json();
-    assert(health.ok === true && health.version === '4.1.0', 'Invalid /health payload');
+    assert(health.ok === true && health.version === '4.2.0', 'Invalid /health payload');
     assert(typeof health.lanUrl === 'string' && health.lanUrl.endsWith('/mini'), 'Missing lanUrl in /health');
+    assert(typeof health.bindHost === 'string' && typeof health.lanEnabled === 'boolean', 'Missing bindHost/lanEnabled in /health');
     console.log(`  OK: GET /health -> v${health.version} (${health.lanUrl})`);
 
-    // 2. GET / and GET /mini
+    // 2. GET /, GET /mini (lightweight PWA), GET /manifest.webmanifest & /mini-icon.svg
     const rootRes = await fetch(`${baseUrl}/`);
     assert(rootRes.status === 200, `GET / returned ${rootRes.status}`);
     const rootHtml = await rootRes.text();
@@ -191,14 +205,22 @@ async function run() {
     const miniRes = await fetch(`${baseUrl}/mini`);
     assert(miniRes.status === 200, `GET /mini returned ${miniRes.status}`);
     const miniHtml = await miniRes.text();
-    assert(miniHtml.includes('mini-control-bar'), 'GET /mini did not return UI HTML with mini-control-bar');
-    console.log('  OK: GET / and GET /mini');
+    assert(miniHtml.includes('mini-nav') && miniHtml.length < 150 * 1024, 'GET /mini did not return lightweight PWA HTML');
+
+    const manifestRes = await fetch(`${baseUrl}/manifest.webmanifest`);
+    assert(manifestRes.status === 200, `GET /manifest.webmanifest returned ${manifestRes.status}`);
+    const manifestJson = await manifestRes.json();
+    assert(manifestJson.start_url === '/mini', 'Invalid manifest start_url');
+
+    const iconRes = await fetch(`${baseUrl}/mini-icon.svg`);
+    assert(iconRes.status === 200, `GET /mini-icon.svg returned ${iconRes.status}`);
+    console.log('  OK: GET /, GET /mini (lightweight PWA), /manifest.webmanifest, /mini-icon.svg');
 
     // 3. GET /api/state
     const stateRes = await fetch(`${baseUrl}/api/state`);
     assert(stateRes.status === 200, `GET /api/state returned ${stateRes.status}`);
     const state = await stateRes.json();
-    assert(state.version === '4.1.0', `Expected state.version 4.1.0, got ${state.version}`);
+    assert(state.version === '4.2.0', `Expected state.version 4.2.0, got ${state.version}`);
     assert(typeof state.prefs?.soundProfile === 'string', 'Missing prefs.soundProfile');
     assert(typeof state.stats?.claudeCodeCount === 'number', 'Missing stats.claudeCodeCount');
     console.log('  OK: GET /api/state');

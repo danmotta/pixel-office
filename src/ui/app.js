@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import {
   App,
   applyDocumentTheme,
@@ -214,6 +215,9 @@ const els = {
   cfgLanEnabled: document.getElementById('cfg-lan-enabled'),
   cfgLanPin: document.getElementById('cfg-lan-pin'),
   cfgLanUrlPreview: document.getElementById('cfg-lan-url-preview'),
+  cfgLanQrPanel: document.getElementById('cfg-lan-qr-panel'),
+  cfgLanQrSvg: document.getElementById('cfg-lan-qr-svg'),
+  btnCopyLanUrl: document.getElementById('btn-copy-lan-url'),
   cfgPushWebhook: document.getElementById('cfg-push-webhook'),
   cfgObsidianVault: document.getElementById('cfg-obsidian-vault'),
   cfgTok5h: document.getElementById('cfg-tok-5h'),
@@ -2350,16 +2354,37 @@ function openRoomDialog(existingRoom = null) {
   if (!els.roomDialog.open) els.roomDialog.showModal();
 }
 
+let lastLanQrUrl = '';
+
 function updateLanUrlPreview(snap, lanEnabled, lanPin) {
   if (!els.cfgLanUrlPreview) return;
   if (!lanEnabled) {
     els.cfgLanUrlPreview.textContent = 'URL LAN (/mini): desativado (apenas 127.0.0.1)';
+    lastLanQrUrl = '';
+    if (els.cfgLanQrPanel) els.cfgLanQrPanel.hidden = true;
     return;
   }
   const baseLan = snap?.lanUrl || `${getBaseUrl()}/mini`;
   const cleanBase = baseLan.replace(/\?.*$/, '');
   const pin = String(lanPin || '4748').trim() || '4748';
-  els.cfgLanUrlPreview.textContent = `URL Mobile / LAN (/mini): ${cleanBase}?pin=${pin}`;
+  const fullUrl = `${cleanBase}?pin=${pin}`;
+  els.cfgLanUrlPreview.textContent = `URL Mobile / LAN (/mini): ${fullUrl}`;
+
+  if (els.cfgLanQrPanel) els.cfgLanQrPanel.hidden = false;
+  if (els.cfgLanQrSvg && fullUrl !== lastLanQrUrl) {
+    lastLanQrUrl = fullUrl;
+    QRCode.toString(fullUrl, { margin: 1, width: 120, color: { dark: '#0b0c10', light: '#ffffff' } })
+      .then((svg) => {
+        if (els.cfgLanQrSvg && lastLanQrUrl === fullUrl) {
+          els.cfgLanQrSvg.innerHTML = svg;
+        }
+      })
+      .catch(() => {
+        if (els.cfgLanQrSvg) {
+          els.cfgLanQrSvg.textContent = 'QR indisponível';
+        }
+      });
+  }
 }
 
 function openSettingsDialog() {
@@ -2645,6 +2670,19 @@ function setupControls() {
   });
   els.cfgLanPin?.addEventListener('input', () => {
     updateLanUrlPreview(getEffectiveSnapshot(), Boolean(els.cfgLanEnabled?.checked), els.cfgLanPin.value);
+  });
+  els.btnCopyLanUrl?.addEventListener('click', async () => {
+    if (!lastLanQrUrl) return;
+    try {
+      await navigator.clipboard.writeText(lastLanQrUrl);
+      const prev = els.btnCopyLanUrl.textContent;
+      els.btnCopyLanUrl.textContent = 'Link copiado!';
+      setTimeout(() => {
+        if (els.btnCopyLanUrl) els.btnCopyLanUrl.textContent = prev || 'Copiar link /mini';
+      }, 1800);
+    } catch {
+      // ignore clipboard errors
+    }
   });
   els.cfgSoundProfile?.addEventListener('change', () => {
     applySoundProfile(els.cfgSoundProfile.value, true);

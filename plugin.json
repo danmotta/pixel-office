@@ -1,8 +1,8 @@
 {
   "name": "pixel-office",
   "displayName": "Pixel Office",
-  "description": "Escritório virtual v4.1 em pixel art (60 FPS + vidro leve + Ctrl+K) para monitorar Antigravity, Claude Code, Gemini Web e GitHub/Projetos, com som 8-bit procedural, modo /mini LAN+PIN, Floorplan, Difftour, Daily Standup e exportação Obsidian/HTML.",
-  "version": "4.1.0",
+  "description": "Escritório virtual v4.2 em pixel art (60 FPS + vidro leve + Ctrl+K) para monitorar Antigravity, Claude Code, Gemini Web e GitHub/Projetos, com PWA mobile leve /mini + QR Code LAN, som 8-bit procedural, Floorplan, Difftour, Daily Standup e exportação Obsidian/HTML.",
+  "version": "4.2.0",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Abra o Pixel Office para acompanhar meus agentes, repositórios e consumo",

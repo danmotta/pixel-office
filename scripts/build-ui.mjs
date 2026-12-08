@@ -8,6 +8,7 @@ const rootDir = path.resolve(__dirname, '..');
 const uiDir = path.join(rootDir, 'src', 'ui');
 const distDir = path.join(rootDir, 'dist');
 const outHtmlPath = path.join(distDir, 'office-app.html');
+const outMiniHtmlPath = path.join(distDir, 'mini-app.html');
 
 async function build() {
   const indexHtml = fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8');
@@ -68,6 +69,44 @@ async function build() {
 
   console.error(
     `[build-ui] Wrote ${outHtmlPath} (${(sizeBytes / 1024).toFixed(1)} KiB)`
+  );
+
+  // Build lightweight standalone mobile PWA (/mini) without 1 MiB sprite atlases
+  const miniHtml = fs.readFileSync(path.join(uiDir, 'mini.html'), 'utf8');
+  const miniCss = fs.readFileSync(path.join(uiDir, 'mini.css'), 'utf8');
+  const miniBundled = await esbuild.build({
+    entryPoints: [path.join(uiDir, 'mini.js')],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    platform: 'browser',
+    target: 'es2022',
+    minify: true,
+    legalComments: 'none',
+  });
+  const safeMiniJs = miniBundled.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  const safeMiniCss = miniCss.replace(/<\/style/gi, '<\\/style');
+  const finalMiniHtml = miniHtml
+    .replace(
+      /<link\s+rel=["']stylesheet["']\s+href=["']\.\/mini\.css["']\s*\/?>/i,
+      () => `<style>\n${safeMiniCss}\n</style>`
+    )
+    .replace(
+      /<script\s+type=["']module["']\s+src=["']\.\/mini\.js["']\s*><\/script>/i,
+      () => `<script>\n${safeMiniJs}\n</script>`
+    );
+
+  if (finalMiniHtml.includes('./mini.css') || finalMiniHtml.includes('./mini.js')) {
+    throw new Error('Failed to inline mini.css or mini.js into mini-app.html');
+  }
+
+  fs.writeFileSync(outMiniHtmlPath, finalMiniHtml, 'utf8');
+  const miniBytes = Buffer.byteLength(finalMiniHtml, 'utf8');
+  if (miniBytes === 0 || miniBytes >= 150 * 1024) {
+    throw new Error(`Unexpected mini bundle size: ${miniBytes} bytes (must be > 0 and < 150 KiB)`);
+  }
+  console.error(
+    `[build-ui] Wrote ${outMiniHtmlPath} (${(miniBytes / 1024).toFixed(1)} KiB)`
   );
 }
 

@@ -2305,3 +2305,49 @@ dialog[open] {
     gap: 6px;
   }
 }
+
+/* v4.2 LAN QR Code pairing panel inside Settings */
+.lan-qr-panel {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 12, 16, 0.55);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lan-qr-panel[hidden] {
+  display: none;
+}
+
+.lan-qr-box {
+  width: 132px;
+  height: 132px;
+  flex-shrink: 0;
+  padding: 6px;
+  border-radius: 10px;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lan-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lan-qr-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lan-qr-info strong {
+  font-size: 13px;
+}

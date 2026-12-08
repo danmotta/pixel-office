@@ -735,6 +735,14 @@
               </label>
             </div>
             <p id="cfg-lan-url-preview" class="helper-note" style="margin-top: 6px;">URL LAN (/mini): desativado (apenas 127.0.0.1)</p>
+            <div id="cfg-lan-qr-panel" class="lan-qr-panel" hidden>
+              <div id="cfg-lan-qr-svg" class="lan-qr-box" aria-label="QR Code de acesso LAN ao /mini"></div>
+              <div class="lan-qr-info">
+                <strong>Conectar celular via Wi-Fi</strong>
+                <p class="helper-note">Aponte a câmera para abrir o PWA leve <code>/mini</code> já autenticado (o PIN é removido da barra de endereço automaticamente).</p>
+                <button type="button" id="btn-copy-lan-url" class="pill-btn-sm">Copiar link /mini</button>
+              </div>
+            </div>
             <div class="detail-grid" style="margin-top: 8px;">
               <label class="field-col">
                 <span>Push Webhook URL (ntfy.sh / Discord / JSON)</span>

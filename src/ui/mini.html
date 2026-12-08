@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pixel Office" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/mini-icon.svg" />
+  <title>Pixel Office Mini v4.2</title>
+  <link rel="stylesheet" href="./mini.css" />
+</head>
+<body>
+  <div class="mini-shell">
+    <header class="mini-header">
+      <div class="mini-brand">
+        <span class="mini-logo" aria-hidden="true">PO</span>
+        <div class="mini-brand-text">
+          <strong>Pixel Office</strong>
+          <span id="mini-conn-badge" class="conn-badge is-connecting">Conectando...</span>
+        </div>
+      </div>
+      <div class="mini-header-right">
+        <span id="mini-active-pill" class="count-pill">0 ativos</span>
+        <a href="/" class="header-link" title="Abrir mapa completo">Mapa</a>
+      </div>
+    </header>
+
+    <main class="mini-main" id="mini-main">
+      <!-- TAB 1: AGENTES -->
+      <section class="mini-tab is-active" data-panel="agents" aria-label="Agentes">
+        <div class="filter-strip" role="tablist" aria-label="Filtrar origem">
+          <button type="button" class="filter-chip is-active" data-source="all">Todos</button>
+          <button type="button" class="filter-chip" data-source="antigravity">AG</button>
+          <button type="button" class="filter-chip" data-source="claude-code">CC</button>
+          <button type="button" class="filter-chip" data-source="gemini-web">Gem</button>
+        </div>
+        <div id="mini-alerts-box" class="alerts-box" hidden></div>
+        <div id="mini-agents-list" class="card-list">
+          <p class="empty-msg">Carregando agentes...</p>
+        </div>
+      </section>
+
+      <!-- TAB 2: CONSUMO -->
+      <section class="mini-tab" data-panel="usage" aria-label="Consumo" hidden>
+        <div class="kpi-grid" id="mini-usage-kpis"></div>
+        <div class="panel-card">
+          <h2 class="panel-title">Cotas &amp; Previsão</h2>
+          <div id="mini-usage-bars" class="bars-stack"></div>
+          <p id="mini-burn-line" class="meta-line"></p>
+        </div>
+        <div class="panel-card">
+          <h2 class="panel-title">Por Modelo (7d / 24h)</h2>
+          <div id="mini-models-list" class="models-stack"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: KANBAN -->
+      <section class="mini-tab" data-panel="kanban" aria-label="Kanban" hidden>
+        <form id="mini-kanban-form" class="kanban-add-form">
+          <input id="mini-kanban-input" type="text" maxlength="120" placeholder="Nova tarefa rápida..." autocomplete="off" required />
+          <button type="submit" class="btn-primary">Adicionar</button>
+        </form>
+        <div id="mini-kanban-board" class="kanban-stack"></div>
+      </section>
+
+      <!-- TAB 4: AÇÕES -->
+      <section class="mini-tab" data-panel="actions" aria-label="Ações" hidden>
+        <div class="actions-grid">
+          <button type="button" id="act-dream" class="action-tile is-accent">
+            <span class="act-icon" aria-hidden="true">💭</span>
+            <span>Sonhar</span>
+          </button>
+          <button type="button" id="act-clear-offline" class="action-tile">
+            <span class="act-icon" aria-hidden="true">🧹</span>
+            <span>Limpar offline</span>
+          </button>
+          <button type="button" id="act-refresh-repos" class="action-tile">
+            <span class="act-icon" aria-hidden="true">🔄</span>
+            <span>Atualizar repos</span>
+          </button>
+          <a href="/api/daily-report?format=html&raw=1" target="_blank" rel="noopener" class="action-tile">
+            <span class="act-icon" aria-hidden="true">📊</span>
+            <span>Relatório HTML</span>
+          </a>
+        </div>
+        <div class="panel-card">
+          <div class="panel-head-row">
+            <h2 class="panel-title">GitHub &amp; Projetos</h2>
+            <span id="mini-repos-count" class="meta-pill">0</span>
+          </div>
+          <div id="mini-repos-list" class="repos-stack"></div>
+        </div>
+        <a href="/" class="btn-secondary-full">Abrir Escritório Completo (Desktop)</a>
+      </section>
+    </main>
+
+    <div id="mini-toast" class="mini-toast" role="status" aria-live="polite" hidden></div>
+
+    <footer class="mini-nav" role="navigation" aria-label="Navegação principal">
+      <button type="button" class="nav-btn is-active" data-tab="agents">
+        <span class="nav-icon" aria-hidden="true">👥</span>
+        <span>Agentes</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="usage">
+        <span class="nav-icon" aria-hidden="true">⚡</span>
+        <span>Consumo</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="kanban">
+        <span class="nav-icon" aria-hidden="true">📋</span>
+        <span>Kanban</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="actions">
+        <span class="nav-icon" aria-hidden="true">🎛️</span>
+        <span>Ações</span>
+      </button>
+    </footer>
+  </div>
+  <script type="module" src="./mini.js"></script>
+</body>
+</html>

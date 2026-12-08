@@ -6,6 +6,8 @@ import { BRIDGE_PORT, OfficeStore, getLocalLanIp } from './store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_HTML_PATH = path.resolve(__dirname, '..', 'dist', 'office-app.html');
+const DEFAULT_MINI_HTML_PATH = path.resolve(__dirname, '..', 'dist', 'mini-app.html');
+const DEFAULT_LOGO_PATH = path.resolve(__dirname, '..', 'assets', 'logo.svg');
 const MAX_BODY_BYTES = 512 * 1024;
 
 function resolveAllowedOrigin(originHeader) {
@@ -156,6 +158,7 @@ function snapshotSignature(snapshot) {
 export async function startHttpBridge(options = {}) {
   const store = options.store || new OfficeStore();
   const htmlPath = options.htmlPath || DEFAULT_HTML_PATH;
+  const miniHtmlPath = options.miniHtmlPath || DEFAULT_MINI_HTML_PATH;
   const port = Number(options.port || BRIDGE_PORT);
   const sseClients = new Set();
   let lastBroadcastSig = '';
@@ -191,7 +194,14 @@ export async function startHttpBridge(options = {}) {
     }
   };
 
-  const server = http.createServer(async (req, res) => {
+  const initPrefs = store.prefsStore?.get?.() || {};
+  let currentHost =
+    options.host ||
+    (initPrefs.lanEnabled || process.env.PIXEL_OFFICE_LAN === '1' ? '0.0.0.0' : '127.0.0.1');
+  let currentServer = null;
+  let rebinding = false;
+
+  const handleRequest = async (req, res) => {
     setCorsHeaders(req, res);
 
     if (req.method === 'OPTIONS') {
@@ -209,10 +219,54 @@ export async function startHttpBridge(options = {}) {
       sendJson(res, 200, {
         ok: true,
         service: 'pixel-office',
-        version: '4.1.0',
+        version: '4.2.0',
         port,
+        bindHost: currentHost,
+        lanEnabled: currentHost === '0.0.0.0',
         lanUrl,
       });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/manifest.webmanifest') {
+      const manifest = {
+        name: 'Pixel Office Mini',
+        short_name: 'Pixel Office',
+        description: 'Painel mobile leve v4.2 para acompanhar agentes, consumo e Kanban na LAN.',
+        start_url: '/mini',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#0b0c10',
+        theme_color: '#0b0c10',
+        icons: [
+          {
+            src: '/mini-icon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any maskable',
+          },
+        ],
+      };
+      res.writeHead(200, {
+        'Content-Type': 'application/manifest+json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(JSON.stringify(manifest));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/mini-icon.svg') {
+      try {
+        const svg = fs.readFileSync(DEFAULT_LOGO_PATH, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        });
+        res.end(svg);
+      } catch {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not found');
+      }
       return;
     }
 
@@ -247,8 +301,10 @@ export async function startHttpBridge(options = {}) {
       req.method === 'GET' &&
       (pathname === '/' || pathname === '/index.html' || pathname === '/mini')
     ) {
+      const targetHtmlPath =
+        pathname === '/mini' && fs.existsSync(miniHtmlPath) ? miniHtmlPath : htmlPath;
       try {
-        const html = fs.readFileSync(htmlPath, 'utf8');
+        const html = fs.readFileSync(targetHtmlPath, 'utf8');
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
@@ -268,7 +324,7 @@ export async function startHttpBridge(options = {}) {
 
     if (req.method === 'GET' && pathname === '/api/repo-diff') {
       const targetPath = url.searchParams.get('path') || '';
-      const diffResult = store.getRepoDiff(targetPath);
+      const diffResult = await store.getRepoDiff(targetPath);
       sendJson(res, diffResult.ok ? 200 : 400, diffResult);
       return;
     }
@@ -387,7 +443,24 @@ export async function startHttpBridge(options = {}) {
     }
 
     if (req.method === 'POST' && pathname === '/api/prefs') {
-      await handleJsonPost(req, res, (body) => store.updatePrefs(body));
+      try {
+        const prevLan = Boolean(store.prefsStore?.get?.()?.lanEnabled);
+        const body = await readJsonBody(req);
+        const snapshot = store.updatePrefs(body);
+        const nextLan = Boolean(snapshot?.prefs?.lanEnabled);
+        broadcastSnapshot(true);
+        sendJson(res, 200, { ok: true, snapshot });
+        if (!options.host && prevLan !== nextLan) {
+          const targetHost = nextLan || process.env.PIXEL_OFFICE_LAN === '1' ? '0.0.0.0' : '127.0.0.1';
+          setImmediate(() => {
+            rebindServer(targetHost).catch((err) => {
+              console.error(`[pixel-office] LAN hot-rebind failed: ${err.message}`);
+            });
+          });
+        }
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message });
+      }
       return;
     }
 
@@ -402,7 +475,7 @@ export async function startHttpBridge(options = {}) {
     }
 
     if (req.method === 'POST' && pathname === '/api/repos/refresh') {
-      const snapshot = store.refreshRepos();
+      const snapshot = await store.refreshReposAsync();
       broadcastSnapshot(true);
       sendJson(res, 200, { ok: true, snapshot });
       return;
@@ -421,7 +494,53 @@ export async function startHttpBridge(options = {}) {
     }
 
     sendJson(res, 404, { ok: false, error: 'Not found' });
-  });
+  };
+
+  async function rebindServer(nextHost) {
+    if (rebinding || !currentServer || nextHost === currentHost) return;
+    rebinding = true;
+    const oldServer = currentServer;
+    try {
+      for (const res of sseClients) {
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
+      }
+      sseClients.clear();
+      if (typeof oldServer.closeIdleConnections === 'function') {
+        oldServer.closeIdleConnections();
+      }
+      await new Promise((done) => oldServer.close(() => done()));
+
+      const nextServer = http.createServer(handleRequest);
+      await new Promise((resolveListen, rejectListen) => {
+        nextServer.once('error', rejectListen);
+        nextServer.listen(port, nextHost, () => {
+          nextServer.removeListener('error', rejectListen);
+          resolveListen();
+        });
+      });
+      currentServer = nextServer;
+      currentHost = nextHost;
+      console.error(
+        `[pixel-office] Hot-rebound HTTP/SSE bridge to http://${nextHost}:${port} (LAN: ${nextHost === '0.0.0.0' ? 'ON' : 'OFF'})`
+      );
+    } catch (err) {
+      console.error(`[pixel-office] Rebind to ${nextHost}:${port} failed (${err.message}); restoring ${currentHost}`);
+      const fallbackServer = http.createServer(handleRequest);
+      await new Promise((done) => {
+        fallbackServer.once('error', done);
+        fallbackServer.listen(port, currentHost, done);
+      });
+      currentServer = fallbackServer;
+    } finally {
+      rebinding = false;
+    }
+  }
+
+  currentServer = http.createServer(handleRequest);
 
   const pollTimer = setInterval(() => {
     try {
@@ -448,7 +567,7 @@ export async function startHttpBridge(options = {}) {
   keepaliveTimer.unref();
 
   return await new Promise((resolve) => {
-    server.once('error', async (err) => {
+    currentServer.once('error', async (err) => {
       clearInterval(pollTimer);
       clearInterval(keepaliveTimer);
       if (err && err.code === 'EADDRINUSE') {
@@ -470,14 +589,9 @@ export async function startHttpBridge(options = {}) {
       resolve({ reusedExisting: false, error: err.message, port, stop: async () => {} });
     });
 
-    const initPrefs = store.prefsStore?.get?.() || {};
-    const bindHost =
-      options.host ||
-      (initPrefs.lanEnabled || process.env.PIXEL_OFFICE_LAN === '1' ? '0.0.0.0' : '127.0.0.1');
-
-    server.listen(port, bindHost, () => {
+    currentServer.listen(port, currentHost, () => {
       console.error(
-        `[pixel-office] HTTP/SSE bridge v4.1 listening at http://${bindHost}:${port} (LAN: http://${getLocalLanIp()}:${port}/mini)`
+        `[pixel-office] HTTP/SSE bridge v4.1 listening at http://${currentHost}:${port} (LAN: http://${getLocalLanIp()}:${port}/mini)`
       );
       const stop = async () => {
         clearInterval(pollTimer);
@@ -490,9 +604,14 @@ export async function startHttpBridge(options = {}) {
           }
         }
         sseClients.clear();
-        await new Promise((done) => server.close(() => done()));
+        if (currentServer) {
+          if (typeof currentServer.closeIdleConnections === 'function') {
+            currentServer.closeIdleConnections();
+          }
+          await new Promise((done) => currentServer.close(() => done()));
+        }
       };
-      resolve({ reusedExisting: false, port, server, stop });
+      resolve({ reusedExisting: false, port, server: currentServer, stop });
     });
   });
 }

@@ -1,10 +1,13 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATA_DIR, PrefsStore } from './prefs-store.mjs';
 import { ProjectsScanner } from './projects-scanner.mjs';
+
+const execFileAsync = promisify(execFile);
 
 const STORE_DIRNAME = path.dirname(fileURLToPath(import.meta.url));
 export const PLUGIN_ROOT = path.resolve(STORE_DIRNAME, '..');
@@ -21,6 +24,7 @@ const BRAIN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const OFFICE_ACTIVE_AGE_MS = 24 * 60 * 60 * 1000;
 const BRAIN_MAX_DIRS = 60;
 const GEMINI_OFFLINE_MS = 5 * 60 * 1000;
+const OFFLINE_PRUNE_MS = 6 * 60 * 60 * 1000;
 const DONE_TO_IDLE_MS = 45 * 1000;
 const SLEEP_IDLE_MS = 5 * 60 * 1000;
 const WAIT_THRESHOLD_MS = 8 * 1000;
@@ -1120,6 +1124,12 @@ export class OfficeStore {
     return this.getSnapshot();
   }
 
+  async refreshReposAsync() {
+    const prefs = this.prefsStore.get();
+    await this.projectsScanner.scanAsync({ extraPaths: prefs.extraRepoPaths, force: true });
+    return this.getSnapshot();
+  }
+
   checkKnowledgeUpdated(now) {
     if (now - this.lastKnowledgeCheckAt < 5000) {
       return now - this.lastKnowledgeMaxMtimeMs < KNOWLEDGE_RECENT_MS;
@@ -2005,6 +2015,7 @@ export class OfficeStore {
         ? Math.round(((limit24h - window24h.totalTokens) / burnRatePerHour) * 3600000)
         : 0;
     const byModel = Array.from(modelMap.values())
+      .filter((m) => m.totalTokens7d > 0 || m.totalTokens24h > 0 || m.steps24h > 0)
       .map((m) => ({
         ...m,
         estimatedUsd24h: Number(m.estimatedUsd24h.toFixed(4)),
@@ -2441,13 +2452,18 @@ export class OfficeStore {
       });
     }
 
-    for (const gem of this.geminiSessions.values()) {
+    for (const [gemId, gem] of Array.from(this.geminiSessions.entries())) {
       const elapsed = now - (gem.lastHeartbeatAt || gem.lastActivityAt);
       let state = gem.state || 'idle';
       if (state !== 'offline' && elapsed > GEMINI_OFFLINE_MS) {
         state = 'offline';
       } else if (state === 'done' && now - gem.lastActivityAt > DONE_TO_IDLE_MS) {
         state = 'idle';
+      }
+
+      if (state === 'offline' && elapsed > OFFLINE_PRUNE_MS) {
+        this.geminiSessions.delete(gemId);
+        continue;
       }
 
       let dreamLabel = '';
@@ -2626,7 +2642,7 @@ export class OfficeStore {
     const lanIp = getLocalLanIp();
 
     return {
-      version: '4.1.0',
+      version: '4.2.0',
       updatedAt: now,
       bridgeUrl: `http://127.0.0.1:${this.bridgePort}`,
       lanUrl: `http://${lanIp}:${this.bridgePort}/mini`,
@@ -2655,12 +2671,12 @@ export class OfficeStore {
     };
   }
 
-  getRepoDiff(repoPath) {
+  async getRepoDiff(repoPath) {
     if (!repoPath || typeof repoPath !== 'string') {
       return { ok: false, error: 'Caminho do repositório não informado.' };
     }
     const prefs = this.prefsStore.get();
-    const repos = this.projectsScanner.scan({ extraPaths: prefs.extraRepoPaths });
+    const repos = await this.projectsScanner.scanAsync({ extraPaths: prefs.extraRepoPaths });
     const trimmed = repoPath.trim();
     const normTarget = path.resolve(trimmed).toLowerCase();
 
@@ -2682,35 +2698,31 @@ export class OfficeStore {
       timeout: 3000,
       windowsHide: true,
       encoding: 'utf8',
+      maxBuffer: 1024 * 1024,
     };
 
-    let branch = matched.branch || 'main';
-    let statusLines = [];
-    let diffStat = '';
+    const runGitDiffCmd = async (args) => {
+      try {
+        const { stdout } = await execFileAsync('git', args, execOpts);
+        return String(stdout || '');
+      } catch {
+        return '';
+      }
+    };
 
-    try {
-      const br = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], execOpts).trim();
-      if (br) branch = br;
-    } catch {
-      // keep fallback branch
-    }
+    const [brRaw, rawStatus, diffStatRaw] = await Promise.all([
+      runGitDiffCmd(['rev-parse', '--abbrev-ref', 'HEAD']),
+      runGitDiffCmd(['status', '--short']),
+      runGitDiffCmd(['diff', '--stat']),
+    ]);
 
-    try {
-      const rawStatus = execFileSync('git', ['status', '--short'], execOpts);
-      statusLines = rawStatus
-        .split('\n')
-        .map((l) => l.trimEnd())
-        .filter(Boolean)
-        .slice(0, 40);
-    } catch {
-      statusLines = [];
-    }
-
-    try {
-      diffStat = execFileSync('git', ['diff', '--stat'], execOpts).trim();
-    } catch {
-      diffStat = '';
-    }
+    const branch = brRaw.trim() || matched.branch || 'main';
+    const statusLines = rawStatus
+      .split('\n')
+      .map((l) => l.trimEnd())
+      .filter(Boolean)
+      .slice(0, 40);
+    const diffStat = diffStatRaw.trim();
 
     return {
       ok: true,

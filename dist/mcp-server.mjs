@@ -17052,7 +17052,8 @@ import path4 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/store.mjs
-import { execFileSync as execFileSync2 } from "node:child_process";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
 import fs3 from "node:fs";
 import os3 from "node:os";
 import path3 from "node:path";
@@ -17450,10 +17451,12 @@ var PrefsStore = class {
 };
 
 // src/projects-scanner.mjs
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import fs2 from "node:fs";
 import os2 from "node:os";
 import path2 from "node:path";
+var execFileAsync = promisify(execFile);
 var DEFAULT_CACHE_TTL_MS = 2e4;
 var MAX_SCAN_DEPTH = 2;
 var MAX_DIRS_PER_ROOT = 350;
@@ -17510,25 +17513,29 @@ function parseGitHubRemote(remoteUrl) {
   }
   return { githubSlug: "", githubUrl: "" };
 }
-function runGit(repoPath, args) {
+async function runGitAsync(repoPath, args) {
   try {
-    return execFileSync("git", ["-C", repoPath, ...args], {
+    const { stdout } = await execFileAsync("git", ["-C", repoPath, ...args], {
       encoding: "utf8",
-      timeout: 1500,
+      timeout: 2e3,
       windowsHide: true,
-      stdio: ["ignore", "pipe", "ignore"]
-    }).trim();
+      maxBuffer: 1024 * 1024
+    });
+    return String(stdout || "").trim();
   } catch {
     return "";
   }
 }
-function inspectGitRepo(repoPath, sourceProjectName) {
-  const branch = runGit(repoPath, ["branch", "--show-current"]) || runGit(repoPath, ["rev-parse", "--abbrev-ref", "HEAD"]) || "HEAD";
-  const originUrl = runGit(repoPath, ["remote", "get-url", "origin"]);
+async function inspectGitRepoAsync(repoPath, sourceProjectName) {
+  const [branchRaw, originUrl, statusOut, logRaw] = await Promise.all([
+    runGitAsync(repoPath, ["branch", "--show-current"]),
+    runGitAsync(repoPath, ["remote", "get-url", "origin"]),
+    runGitAsync(repoPath, ["status", "--porcelain"]),
+    runGitAsync(repoPath, ["log", "-1", "--format=%h%ct%s"])
+  ]);
+  const branch = branchRaw || await runGitAsync(repoPath, ["rev-parse", "--abbrev-ref", "HEAD"]) || "HEAD";
   const { githubSlug, githubUrl } = parseGitHubRemote(originUrl);
-  const statusOut = runGit(repoPath, ["status", "--porcelain"]);
   const dirtyCount = statusOut ? statusOut.split(/\r?\n/).filter((l) => l.trim().length > 0).length : 0;
-  const logRaw = runGit(repoPath, ["log", "-1", "--format=%h%ct%s"]);
   let lastCommitHash = "";
   let lastCommitAt = null;
   let lastCommitMsg = "";
@@ -17628,13 +17635,9 @@ var ProjectsScanner = class {
     this.lastScanAt = 0;
     this.lastExtraKey = "";
     this.cachedItems = [];
+    this.inFlightScan = null;
   }
-  scan({ extraPaths = [], force = false } = {}) {
-    const now = Date.now();
-    const extraKey = JSON.stringify(extraPaths || []);
-    if (!force && this.cachedItems.length > 0 && extraKey === this.lastExtraKey && now - this.lastScanAt < this.cacheTtlMs) {
-      return this.cachedItems;
-    }
+  _discoverTargets(extraPaths = []) {
     const projects = readAntigravityProjects();
     const repoMap = /* @__PURE__ */ new Map();
     const registerRepo = (repoPath, sourceProjectName) => {
@@ -17661,30 +17664,10 @@ var ProjectsScanner = class {
         registerRepo(extra, "Pasta Adicionada");
       }
     }
-    const items = [];
-    const representedPaths = /* @__PURE__ */ new Set();
-    for (const [key, entry] of repoMap.entries()) {
-      representedPaths.add(key);
-      if (fs2.existsSync(path2.join(entry.path, ".git"))) {
-        items.push(inspectGitRepo(entry.path, entry.sourceProjectName));
-      } else {
-        items.push({
-          id: `proj:${key}`,
-          name: path2.basename(entry.path),
-          path: entry.path,
-          kind: "project",
-          githubSlug: "",
-          githubUrl: "",
-          branch: "",
-          dirtyCount: 0,
-          lastCommitHash: "",
-          lastCommitAt: null,
-          lastCommitMsg: "",
-          exists: true,
-          sourceProjectName: entry.sourceProjectName || ""
-        });
-      }
-    }
+    return { projects, repoMap };
+  }
+  _finalizeItems(rawItems, projects, representedPaths) {
+    const items = [...rawItems];
     for (const proj of projects) {
       if (proj.folderPaths.length !== 1) continue;
       const folder = path2.resolve(proj.folderPaths[0]);
@@ -17714,14 +17697,99 @@ var ProjectsScanner = class {
       if (ka !== kb) return ka - kb;
       return a.name.localeCompare(b.name, "pt-BR");
     });
-    this.cachedItems = items;
-    this.lastScanAt = now;
-    this.lastExtraKey = extraKey;
     return items;
+  }
+  async scanAsync({ extraPaths = [], force = false } = {}) {
+    const now = Date.now();
+    const extraKey = JSON.stringify(extraPaths || []);
+    if (!force && this.cachedItems.length > 0 && extraKey === this.lastExtraKey && now - this.lastScanAt < this.cacheTtlMs) {
+      return this.cachedItems;
+    }
+    if (this.inFlightScan && !force) {
+      return this.inFlightScan;
+    }
+    const run = (async () => {
+      const { projects, repoMap } = this._discoverTargets(extraPaths);
+      const representedPaths = /* @__PURE__ */ new Set();
+      const tasks = [];
+      for (const [key, entry] of repoMap.entries()) {
+        representedPaths.add(key);
+        if (fs2.existsSync(path2.join(entry.path, ".git"))) {
+          tasks.push(inspectGitRepoAsync(entry.path, entry.sourceProjectName));
+        } else {
+          tasks.push(
+            Promise.resolve({
+              id: `proj:${key}`,
+              name: path2.basename(entry.path),
+              path: entry.path,
+              kind: "project",
+              githubSlug: "",
+              githubUrl: "",
+              branch: "",
+              dirtyCount: 0,
+              lastCommitHash: "",
+              lastCommitAt: null,
+              lastCommitMsg: "",
+              exists: true,
+              sourceProjectName: entry.sourceProjectName || ""
+            })
+          );
+        }
+      }
+      const resolved = await Promise.all(tasks);
+      const items = this._finalizeItems(resolved, projects, representedPaths);
+      this.cachedItems = items;
+      this.lastScanAt = Date.now();
+      this.lastExtraKey = extraKey;
+      return items;
+    })().finally(() => {
+      this.inFlightScan = null;
+    });
+    this.inFlightScan = run;
+    return run;
+  }
+  scan({ extraPaths = [], force = false } = {}) {
+    const now = Date.now();
+    const extraKey = JSON.stringify(extraPaths || []);
+    const cacheValid = !force && this.cachedItems.length > 0 && extraKey === this.lastExtraKey && now - this.lastScanAt < this.cacheTtlMs;
+    if (cacheValid) {
+      return this.cachedItems;
+    }
+    if (!this.inFlightScan || force) {
+      this.scanAsync({ extraPaths, force }).catch(() => {
+      });
+    }
+    if (this.cachedItems.length > 0 && extraKey === this.lastExtraKey) {
+      return this.cachedItems;
+    }
+    const { projects, repoMap } = this._discoverTargets(extraPaths);
+    const representedPaths = /* @__PURE__ */ new Set();
+    const fastItems = [];
+    for (const [key, entry] of repoMap.entries()) {
+      representedPaths.add(key);
+      const isGit = fs2.existsSync(path2.join(entry.path, ".git"));
+      fastItems.push({
+        id: isGit ? `repo:${key}` : `proj:${key}`,
+        name: path2.basename(entry.path),
+        path: entry.path,
+        kind: isGit ? "git-local" : "project",
+        githubSlug: "",
+        githubUrl: "",
+        branch: isGit ? "main" : "",
+        dirtyCount: 0,
+        lastCommitHash: "",
+        lastCommitAt: null,
+        lastCommitMsg: "",
+        exists: true,
+        sourceProjectName: entry.sourceProjectName || ""
+      });
+    }
+    return this._finalizeItems(fastItems, projects, representedPaths);
   }
 };
 
 // src/store.mjs
+var execFileAsync2 = promisify2(execFile2);
 var STORE_DIRNAME = path3.dirname(fileURLToPath(import.meta.url));
 var PLUGIN_ROOT = path3.resolve(STORE_DIRNAME, "..");
 var EXTENSION_DIR = path3.join(PLUGIN_ROOT, "chrome-extension");
@@ -17734,6 +17802,7 @@ var BRAIN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1e3;
 var OFFICE_ACTIVE_AGE_MS = 24 * 60 * 60 * 1e3;
 var BRAIN_MAX_DIRS = 60;
 var GEMINI_OFFLINE_MS = 5 * 60 * 1e3;
+var OFFLINE_PRUNE_MS = 6 * 60 * 60 * 1e3;
 var DONE_TO_IDLE_MS = 45 * 1e3;
 var SLEEP_IDLE_MS = 5 * 60 * 1e3;
 var WAIT_THRESHOLD_MS = 8 * 1e3;
@@ -18685,6 +18754,11 @@ var OfficeStore = class {
     this.projectsScanner.scan({ extraPaths: prefs.extraRepoPaths, force: true });
     return this.getSnapshot();
   }
+  async refreshReposAsync() {
+    const prefs = this.prefsStore.get();
+    await this.projectsScanner.scanAsync({ extraPaths: prefs.extraRepoPaths, force: true });
+    return this.getSnapshot();
+  }
   checkKnowledgeUpdated(now) {
     if (now - this.lastKnowledgeCheckAt < 5e3) {
       return now - this.lastKnowledgeMaxMtimeMs < KNOWLEDGE_RECENT_MS;
@@ -19428,7 +19502,7 @@ var OfficeStore = class {
     const limit24h = Number(prefs.budgets?.tokens24h || 0);
     const estimatedExhaust5hMs = burnRatePerHour > 0 && limit5h > window5h.totalTokens ? Math.round((limit5h - window5h.totalTokens) / burnRatePerHour * 36e5) : 0;
     const estimatedExhaust24hMs = burnRatePerHour > 0 && limit24h > window24h.totalTokens ? Math.round((limit24h - window24h.totalTokens) / burnRatePerHour * 36e5) : 0;
-    const byModel = Array.from(modelMap.values()).map((m) => ({
+    const byModel = Array.from(modelMap.values()).filter((m) => m.totalTokens7d > 0 || m.totalTokens24h > 0 || m.steps24h > 0).map((m) => ({
       ...m,
       estimatedUsd24h: Number(m.estimatedUsd24h.toFixed(4))
     })).sort((a, b) => b.totalTokens7d - a.totalTokens7d).slice(0, 8);
@@ -19789,13 +19863,17 @@ var OfficeStore = class {
         lastActivityAt: cc.lastActivityAt
       });
     }
-    for (const gem of this.geminiSessions.values()) {
+    for (const [gemId, gem] of Array.from(this.geminiSessions.entries())) {
       const elapsed = now - (gem.lastHeartbeatAt || gem.lastActivityAt);
       let state = gem.state || "idle";
       if (state !== "offline" && elapsed > GEMINI_OFFLINE_MS) {
         state = "offline";
       } else if (state === "done" && now - gem.lastActivityAt > DONE_TO_IDLE_MS) {
         state = "idle";
+      }
+      if (state === "offline" && elapsed > OFFLINE_PRUNE_MS) {
+        this.geminiSessions.delete(gemId);
+        continue;
       }
       let dreamLabel = "";
       if (this.dreamingUntil > now && state !== "offline" && (this.dreamingTargetId === gem.id || this.dreamingTargetId === "all-idle" && (state === "idle" || state === "done"))) {
@@ -19941,7 +20019,7 @@ var OfficeStore = class {
     }
     const lanIp = getLocalLanIp();
     return {
-      version: "4.1.0",
+      version: "4.2.0",
       updatedAt: now,
       bridgeUrl: `http://127.0.0.1:${this.bridgePort}`,
       lanUrl: `http://${lanIp}:${this.bridgePort}/mini`,
@@ -19969,12 +20047,12 @@ var OfficeStore = class {
       timeline: this.buildTimeline(allTranscripts, agentsById, now)
     };
   }
-  getRepoDiff(repoPath) {
+  async getRepoDiff(repoPath) {
     if (!repoPath || typeof repoPath !== "string") {
       return { ok: false, error: "Caminho do reposit\xF3rio n\xE3o informado." };
     }
     const prefs = this.prefsStore.get();
-    const repos = this.projectsScanner.scan({ extraPaths: prefs.extraRepoPaths });
+    const repos = await this.projectsScanner.scanAsync({ extraPaths: prefs.extraRepoPaths });
     const trimmed = repoPath.trim();
     const normTarget = path3.resolve(trimmed).toLowerCase();
     const matched = repos.find((r) => {
@@ -19992,27 +20070,25 @@ var OfficeStore = class {
       cwd: matched.path,
       timeout: 3e3,
       windowsHide: true,
-      encoding: "utf8"
+      encoding: "utf8",
+      maxBuffer: 1024 * 1024
     };
-    let branch = matched.branch || "main";
-    let statusLines = [];
-    let diffStat = "";
-    try {
-      const br = execFileSync2("git", ["rev-parse", "--abbrev-ref", "HEAD"], execOpts).trim();
-      if (br) branch = br;
-    } catch {
-    }
-    try {
-      const rawStatus = execFileSync2("git", ["status", "--short"], execOpts);
-      statusLines = rawStatus.split("\n").map((l) => l.trimEnd()).filter(Boolean).slice(0, 40);
-    } catch {
-      statusLines = [];
-    }
-    try {
-      diffStat = execFileSync2("git", ["diff", "--stat"], execOpts).trim();
-    } catch {
-      diffStat = "";
-    }
+    const runGitDiffCmd = async (args) => {
+      try {
+        const { stdout } = await execFileAsync2("git", args, execOpts);
+        return String(stdout || "");
+      } catch {
+        return "";
+      }
+    };
+    const [brRaw, rawStatus, diffStatRaw] = await Promise.all([
+      runGitDiffCmd(["rev-parse", "--abbrev-ref", "HEAD"]),
+      runGitDiffCmd(["status", "--short"]),
+      runGitDiffCmd(["diff", "--stat"])
+    ]);
+    const branch = brRaw.trim() || matched.branch || "main";
+    const statusLines = rawStatus.split("\n").map((l) => l.trimEnd()).filter(Boolean).slice(0, 40);
+    const diffStat = diffStatRaw.trim();
     return {
       ok: true,
       name: matched.name,
@@ -20290,6 +20366,8 @@ function filterRows(q){
 // src/http-bridge.mjs
 var __dirname = path4.dirname(fileURLToPath2(import.meta.url));
 var DEFAULT_HTML_PATH = path4.resolve(__dirname, "..", "dist", "office-app.html");
+var DEFAULT_MINI_HTML_PATH = path4.resolve(__dirname, "..", "dist", "mini-app.html");
+var DEFAULT_LOGO_PATH = path4.resolve(__dirname, "..", "assets", "logo.svg");
 var MAX_BODY_BYTES = 512 * 1024;
 function resolveAllowedOrigin(originHeader) {
   if (!originHeader || typeof originHeader !== "string") return null;
@@ -20422,6 +20500,7 @@ function snapshotSignature(snapshot) {
 async function startHttpBridge(options = {}) {
   const store2 = options.store || new OfficeStore();
   const htmlPath = options.htmlPath || DEFAULT_HTML_PATH;
+  const miniHtmlPath = options.miniHtmlPath || DEFAULT_MINI_HTML_PATH;
   const port = Number(options.port || BRIDGE_PORT);
   const sseClients = /* @__PURE__ */ new Set();
   let lastBroadcastSig = "";
@@ -20456,7 +20535,11 @@ async function startHttpBridge(options = {}) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
   };
-  const server2 = http.createServer(async (req, res) => {
+  const initPrefs = store2.prefsStore?.get?.() || {};
+  let currentHost = options.host || (initPrefs.lanEnabled || process.env.PIXEL_OFFICE_LAN === "1" ? "0.0.0.0" : "127.0.0.1");
+  let currentServer = null;
+  let rebinding = false;
+  const handleRequest = async (req, res) => {
     setCorsHeaders(req, res);
     if (req.method === "OPTIONS") {
       res.writeHead(204);
@@ -20471,10 +20554,52 @@ async function startHttpBridge(options = {}) {
       sendJson(res, 200, {
         ok: true,
         service: "pixel-office",
-        version: "4.1.0",
+        version: "4.2.0",
         port,
+        bindHost: currentHost,
+        lanEnabled: currentHost === "0.0.0.0",
         lanUrl
       });
+      return;
+    }
+    if (req.method === "GET" && pathname === "/manifest.webmanifest") {
+      const manifest = {
+        name: "Pixel Office Mini",
+        short_name: "Pixel Office",
+        description: "Painel mobile leve v4.2 para acompanhar agentes, consumo e Kanban na LAN.",
+        start_url: "/mini",
+        scope: "/",
+        display: "standalone",
+        background_color: "#0b0c10",
+        theme_color: "#0b0c10",
+        icons: [
+          {
+            src: "/mini-icon.svg",
+            sizes: "any",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
+      };
+      res.writeHead(200, {
+        "Content-Type": "application/manifest+json; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+      res.end(JSON.stringify(manifest));
+      return;
+    }
+    if (req.method === "GET" && pathname === "/mini-icon.svg") {
+      try {
+        const svg = fs4.readFileSync(DEFAULT_LOGO_PATH, "utf8");
+        res.writeHead(200, {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600"
+        });
+        res.end(svg);
+      } catch {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Not found");
+      }
       return;
     }
     if (!isLoopbackAddress(req.socket?.remoteAddress)) {
@@ -20501,8 +20626,9 @@ async function startHttpBridge(options = {}) {
       }
     }
     if (req.method === "GET" && (pathname === "/" || pathname === "/index.html" || pathname === "/mini")) {
+      const targetHtmlPath = pathname === "/mini" && fs4.existsSync(miniHtmlPath) ? miniHtmlPath : htmlPath;
       try {
-        const html = fs4.readFileSync(htmlPath, "utf8");
+        const html = fs4.readFileSync(targetHtmlPath, "utf8");
         res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store"
@@ -20520,7 +20646,7 @@ async function startHttpBridge(options = {}) {
     }
     if (req.method === "GET" && pathname === "/api/repo-diff") {
       const targetPath = url.searchParams.get("path") || "";
-      const diffResult = store2.getRepoDiff(targetPath);
+      const diffResult = await store2.getRepoDiff(targetPath);
       sendJson(res, diffResult.ok ? 200 : 400, diffResult);
       return;
     }
@@ -20633,7 +20759,24 @@ async function startHttpBridge(options = {}) {
       return;
     }
     if (req.method === "POST" && pathname === "/api/prefs") {
-      await handleJsonPost(req, res, (body) => store2.updatePrefs(body));
+      try {
+        const prevLan = Boolean(store2.prefsStore?.get?.()?.lanEnabled);
+        const body = await readJsonBody(req);
+        const snapshot = store2.updatePrefs(body);
+        const nextLan = Boolean(snapshot?.prefs?.lanEnabled);
+        broadcastSnapshot(true);
+        sendJson(res, 200, { ok: true, snapshot });
+        if (!options.host && prevLan !== nextLan) {
+          const targetHost = nextLan || process.env.PIXEL_OFFICE_LAN === "1" ? "0.0.0.0" : "127.0.0.1";
+          setImmediate(() => {
+            rebindServer(targetHost).catch((err) => {
+              console.error(`[pixel-office] LAN hot-rebind failed: ${err.message}`);
+            });
+          });
+        }
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message });
+      }
       return;
     }
     if (req.method === "POST" && pathname === "/api/rooms") {
@@ -20645,7 +20788,7 @@ async function startHttpBridge(options = {}) {
       return;
     }
     if (req.method === "POST" && pathname === "/api/repos/refresh") {
-      const snapshot = store2.refreshRepos();
+      const snapshot = await store2.refreshReposAsync();
       broadcastSnapshot(true);
       sendJson(res, 200, { ok: true, snapshot });
       return;
@@ -20662,7 +20805,49 @@ async function startHttpBridge(options = {}) {
       return;
     }
     sendJson(res, 404, { ok: false, error: "Not found" });
-  });
+  };
+  async function rebindServer(nextHost) {
+    if (rebinding || !currentServer || nextHost === currentHost) return;
+    rebinding = true;
+    const oldServer = currentServer;
+    try {
+      for (const res of sseClients) {
+        try {
+          res.end();
+        } catch {
+        }
+      }
+      sseClients.clear();
+      if (typeof oldServer.closeIdleConnections === "function") {
+        oldServer.closeIdleConnections();
+      }
+      await new Promise((done) => oldServer.close(() => done()));
+      const nextServer = http.createServer(handleRequest);
+      await new Promise((resolveListen, rejectListen) => {
+        nextServer.once("error", rejectListen);
+        nextServer.listen(port, nextHost, () => {
+          nextServer.removeListener("error", rejectListen);
+          resolveListen();
+        });
+      });
+      currentServer = nextServer;
+      currentHost = nextHost;
+      console.error(
+        `[pixel-office] Hot-rebound HTTP/SSE bridge to http://${nextHost}:${port} (LAN: ${nextHost === "0.0.0.0" ? "ON" : "OFF"})`
+      );
+    } catch (err) {
+      console.error(`[pixel-office] Rebind to ${nextHost}:${port} failed (${err.message}); restoring ${currentHost}`);
+      const fallbackServer = http.createServer(handleRequest);
+      await new Promise((done) => {
+        fallbackServer.once("error", done);
+        fallbackServer.listen(port, currentHost, done);
+      });
+      currentServer = fallbackServer;
+    } finally {
+      rebinding = false;
+    }
+  }
+  currentServer = http.createServer(handleRequest);
   const pollTimer = setInterval(() => {
     try {
       broadcastSnapshot(false);
@@ -20685,7 +20870,7 @@ async function startHttpBridge(options = {}) {
   }, 15e3);
   keepaliveTimer.unref();
   return await new Promise((resolve) => {
-    server2.once("error", async (err) => {
+    currentServer.once("error", async (err) => {
       clearInterval(pollTimer);
       clearInterval(keepaliveTimer);
       if (err && err.code === "EADDRINUSE") {
@@ -20709,11 +20894,9 @@ async function startHttpBridge(options = {}) {
       resolve({ reusedExisting: false, error: err.message, port, stop: async () => {
       } });
     });
-    const initPrefs = store2.prefsStore?.get?.() || {};
-    const bindHost = options.host || (initPrefs.lanEnabled || process.env.PIXEL_OFFICE_LAN === "1" ? "0.0.0.0" : "127.0.0.1");
-    server2.listen(port, bindHost, () => {
+    currentServer.listen(port, currentHost, () => {
       console.error(
-        `[pixel-office] HTTP/SSE bridge v4.1 listening at http://${bindHost}:${port} (LAN: http://${getLocalLanIp()}:${port}/mini)`
+        `[pixel-office] HTTP/SSE bridge v4.1 listening at http://${currentHost}:${port} (LAN: http://${getLocalLanIp()}:${port}/mini)`
       );
       const stop = async () => {
         clearInterval(pollTimer);
@@ -20725,9 +20908,14 @@ async function startHttpBridge(options = {}) {
           }
         }
         sseClients.clear();
-        await new Promise((done) => server2.close(() => done()));
+        if (currentServer) {
+          if (typeof currentServer.closeIdleConnections === "function") {
+            currentServer.closeIdleConnections();
+          }
+          await new Promise((done) => currentServer.close(() => done()));
+        }
       };
-      resolve({ reusedExisting: false, port, server: server2, stop });
+      resolve({ reusedExisting: false, port, server: currentServer, stop });
     });
   });
 }

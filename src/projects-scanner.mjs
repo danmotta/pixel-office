@@ -1,7 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+const execFileAsync = promisify(execFile);
 
 const DEFAULT_CACHE_TTL_MS = 20000;
 const MAX_SCAN_DEPTH = 2;
@@ -65,31 +68,33 @@ export function parseGitHubRemote(remoteUrl) {
   return { githubSlug: '', githubUrl: '' };
 }
 
-function runGit(repoPath, args) {
+async function runGitAsync(repoPath, args) {
   try {
-    return execFileSync('git', ['-C', repoPath, ...args], {
+    const { stdout } = await execFileAsync('git', ['-C', repoPath, ...args], {
       encoding: 'utf8',
-      timeout: 1500,
+      timeout: 2000,
       windowsHide: true,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+      maxBuffer: 1024 * 1024,
+    });
+    return String(stdout || '').trim();
   } catch {
     return '';
   }
 }
 
-function inspectGitRepo(repoPath, sourceProjectName) {
+async function inspectGitRepoAsync(repoPath, sourceProjectName) {
+  const [branchRaw, originUrl, statusOut, logRaw] = await Promise.all([
+    runGitAsync(repoPath, ['branch', '--show-current']),
+    runGitAsync(repoPath, ['remote', 'get-url', 'origin']),
+    runGitAsync(repoPath, ['status', '--porcelain']),
+    runGitAsync(repoPath, ['log', '-1', '--format=%h\x1f%ct\x1f%s']),
+  ]);
   const branch =
-    runGit(repoPath, ['branch', '--show-current']) ||
-    runGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']) ||
-    'HEAD';
-  const originUrl = runGit(repoPath, ['remote', 'get-url', 'origin']);
+    branchRaw || (await runGitAsync(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD'])) || 'HEAD';
   const { githubSlug, githubUrl } = parseGitHubRemote(originUrl);
-  const statusOut = runGit(repoPath, ['status', '--porcelain']);
   const dirtyCount = statusOut
     ? statusOut.split(/\r?\n/).filter((l) => l.trim().length > 0).length
     : 0;
-  const logRaw = runGit(repoPath, ['log', '-1', '--format=%h\x1f%ct\x1f%s']);
   let lastCommitHash = '';
   let lastCommitAt = null;
   let lastCommitMsg = '';
@@ -203,20 +208,10 @@ export class ProjectsScanner {
     this.lastScanAt = 0;
     this.lastExtraKey = '';
     this.cachedItems = [];
+    this.inFlightScan = null;
   }
 
-  scan({ extraPaths = [], force = false } = {}) {
-    const now = Date.now();
-    const extraKey = JSON.stringify(extraPaths || []);
-    if (
-      !force &&
-      this.cachedItems.length > 0 &&
-      extraKey === this.lastExtraKey &&
-      now - this.lastScanAt < this.cacheTtlMs
-    ) {
-      return this.cachedItems;
-    }
-
+  _discoverTargets(extraPaths = []) {
     const projects = readAntigravityProjects();
     const repoMap = new Map(); // normalized path -> { path, sourceProjectName }
 
@@ -247,32 +242,11 @@ export class ProjectsScanner {
       }
     }
 
-    const items = [];
-    const representedPaths = new Set();
+    return { projects, repoMap };
+  }
 
-    for (const [key, entry] of repoMap.entries()) {
-      representedPaths.add(key);
-      if (fs.existsSync(path.join(entry.path, '.git'))) {
-        items.push(inspectGitRepo(entry.path, entry.sourceProjectName));
-      } else {
-        items.push({
-          id: `proj:${key}`,
-          name: path.basename(entry.path),
-          path: entry.path,
-          kind: 'project',
-          githubSlug: '',
-          githubUrl: '',
-          branch: '',
-          dirtyCount: 0,
-          lastCommitHash: '',
-          lastCommitAt: null,
-          lastCommitMsg: '',
-          exists: true,
-          sourceProjectName: entry.sourceProjectName || '',
-        });
-      }
-    }
-
+  _finalizeItems(rawItems, projects, representedPaths) {
+    const items = [...rawItems];
     // Add separated Antigravity single-folder projects that are not git repos themselves
     for (const proj of projects) {
       if (proj.folderPaths.length !== 1) continue;
@@ -305,9 +279,117 @@ export class ProjectsScanner {
       return a.name.localeCompare(b.name, 'pt-BR');
     });
 
-    this.cachedItems = items;
-    this.lastScanAt = now;
-    this.lastExtraKey = extraKey;
     return items;
+  }
+
+  async scanAsync({ extraPaths = [], force = false } = {}) {
+    const now = Date.now();
+    const extraKey = JSON.stringify(extraPaths || []);
+    if (
+      !force &&
+      this.cachedItems.length > 0 &&
+      extraKey === this.lastExtraKey &&
+      now - this.lastScanAt < this.cacheTtlMs
+    ) {
+      return this.cachedItems;
+    }
+
+    if (this.inFlightScan && !force) {
+      return this.inFlightScan;
+    }
+
+    const run = (async () => {
+      const { projects, repoMap } = this._discoverTargets(extraPaths);
+      const representedPaths = new Set();
+      const tasks = [];
+
+      for (const [key, entry] of repoMap.entries()) {
+        representedPaths.add(key);
+        if (fs.existsSync(path.join(entry.path, '.git'))) {
+          tasks.push(inspectGitRepoAsync(entry.path, entry.sourceProjectName));
+        } else {
+          tasks.push(
+            Promise.resolve({
+              id: `proj:${key}`,
+              name: path.basename(entry.path),
+              path: entry.path,
+              kind: 'project',
+              githubSlug: '',
+              githubUrl: '',
+              branch: '',
+              dirtyCount: 0,
+              lastCommitHash: '',
+              lastCommitAt: null,
+              lastCommitMsg: '',
+              exists: true,
+              sourceProjectName: entry.sourceProjectName || '',
+            })
+          );
+        }
+      }
+
+      const resolved = await Promise.all(tasks);
+      const items = this._finalizeItems(resolved, projects, representedPaths);
+      this.cachedItems = items;
+      this.lastScanAt = Date.now();
+      this.lastExtraKey = extraKey;
+      return items;
+    })().finally(() => {
+      this.inFlightScan = null;
+    });
+
+    this.inFlightScan = run;
+    return run;
+  }
+
+  scan({ extraPaths = [], force = false } = {}) {
+    const now = Date.now();
+    const extraKey = JSON.stringify(extraPaths || []);
+    const cacheValid =
+      !force &&
+      this.cachedItems.length > 0 &&
+      extraKey === this.lastExtraKey &&
+      now - this.lastScanAt < this.cacheTtlMs;
+
+    if (cacheValid) {
+      return this.cachedItems;
+    }
+
+    // Trigger non-blocking async git inspection in the background
+    if (!this.inFlightScan || force) {
+      this.scanAsync({ extraPaths, force }).catch(() => {
+        // ignore background scan errors
+      });
+    }
+
+    // If we already have cached items, return them immediately without blocking the event loop
+    if (this.cachedItems.length > 0 && extraKey === this.lastExtraKey) {
+      return this.cachedItems;
+    }
+
+    // Cold-start fast fallback (filesystem-only, zero git subprocess blocking)
+    const { projects, repoMap } = this._discoverTargets(extraPaths);
+    const representedPaths = new Set();
+    const fastItems = [];
+    for (const [key, entry] of repoMap.entries()) {
+      representedPaths.add(key);
+      const isGit = fs.existsSync(path.join(entry.path, '.git'));
+      fastItems.push({
+        id: isGit ? `repo:${key}` : `proj:${key}`,
+        name: path.basename(entry.path),
+        path: entry.path,
+        kind: isGit ? 'git-local' : 'project',
+        githubSlug: '',
+        githubUrl: '',
+        branch: isGit ? 'main' : '',
+        dirtyCount: 0,
+        lastCommitHash: '',
+        lastCommitAt: null,
+        lastCommitMsg: '',
+        exists: true,
+        sourceProjectName: entry.sourceProjectName || '',
+      });
+    }
+    return this._finalizeItems(fastItems, projects, representedPaths);
   }
 }
