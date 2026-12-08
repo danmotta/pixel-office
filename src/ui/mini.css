@@ -576,3 +576,34 @@ body {
   background: var(--accent-soft);
   color: #fff;
 }
+
+.mini-guide-card {
+  padding: 10px 12px;
+}
+
+.mini-guide-summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e6e9ff;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mini-guide-body {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #cbd2e0;
+  line-height: 1.45;
+}
+
+.mini-guide-body p {
+  margin: 0 0 6px;
+}
+
+.mini-guide-body ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}

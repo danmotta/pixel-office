@@ -148,6 +148,8 @@ async function run() {
     'cfg-lan-pin',
     'cfg-lan-qr-svg',
     'btn-copy-lan-url',
+    'btn-open-manual-from-settings',
+    'manual-tabs',
     'cfg-push-webhook',
     'cfg-obsidian-vault',
   ];
@@ -165,6 +167,7 @@ async function run() {
   assert(miniStat.size < 150 * 1024, 'dist/mini-app.html exceeds 150 KiB limit');
   assert(miniHtmlSrc.includes('/manifest.webmanifest'), 'dist/mini-app.html missing manifest link');
   assert(miniHtmlSrc.includes('mini-nav'), 'dist/mini-app.html missing mini-nav');
+  assert(miniHtmlSrc.includes('mini-guide-card'), 'dist/mini-app.html missing mini-guide-card');
 
   assert(fs.existsSync(distServer), 'dist/mcp-server.mjs does not exist');
   const mcpStat = fs.statSync(distServer);

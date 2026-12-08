@@ -590,6 +590,37 @@ body {
   color: #fff;
 }
 
+.mini-guide-card {
+  padding: 10px 12px;
+}
+
+.mini-guide-summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e6e9ff;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mini-guide-body {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #cbd2e0;
+  line-height: 1.45;
+}
+
+.mini-guide-body p {
+  margin: 0 0 6px;
+}
+
+.mini-guide-body ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
 </style>
 </head>
 <body>
@@ -673,6 +704,18 @@ body {
           </div>
           <div id="mini-repos-list" class="repos-stack"></div>
         </div>
+        <details class="panel-card mini-guide-card">
+          <summary class="mini-guide-summary">📖 Manual Rápido do Pixel Office</summary>
+          <div class="mini-guide-body">
+            <p><strong>Para que serve:</strong> monitora seus agentes do Antigravity, Claude Code e Gemini Web em tempo real, além de cotas de tokens, Kanban e repositórios locais.</p>
+            <ul>
+              <li><strong>Agentes:</strong> veja quem está codando, dormindo, sonhando ou aguardando sua atenção.</li>
+              <li><strong>Consumo:</strong> acompanhe cotas 5h/24h/7d, cache salvo e burn-rate por hora.</li>
+              <li><strong>Kanban:</strong> crie, avance ou remova tarefas com um toque.</li>
+              <li><strong>Instalar no celular:</strong> use "Adicionar à tela inicial" no menu do navegador para abrir como app (PWA).</li>
+            </ul>
+          </div>
+        </details>
         <a href="/" class="btn-secondary-full">Abrir Escritório Completo (Desktop)</a>
       </section>
     </main>

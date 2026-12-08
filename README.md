@@ -1,8 +1,16 @@
-# Pixel Office v4.0 · Antigravity, Gemini Web & Vida Social
+# Pixel Office v4.2 · Antigravity, Claude Code, Gemini Web & PWA `/mini`
 
-Escritório virtual em pixel art a 60 FPS (inspirado em **Habblaud**, **Stardew Valley**, **Antigravity Pet** e **Pixel Agents**) construído como plugin nativo para o **Antigravity**, com suporte simultâneo ao **Gemini Web** (`gemini.google.com`) via extensão Manifest V3 para Chrome/Edge e sala automática de **GitHub & Projetos**.
+Escritório virtual em pixel art **Top-Down 3/4** a 60 FPS (inspirado em **Habblaud**, **Stardew Valley**, **Antigravity Pet** e **Pixel Agents**) construído como plugin nativo para o **Antigravity**, com suporte simultâneo ao **Claude Code**, **Gemini Web** (`gemini.google.com`), hub **GitHub & Projetos** e **PWA mobile leve `/mini`** (~24 KB) com **QR Code LAN + PIN**.
 
-## Novidades da v4.0
+📖 **Novo por aqui?** Leia o **[Manual de Instruções Completo (MANUAL.md)](./MANUAL.md)** (também disponível dentro do app pelo botão **`?`** ou em **Configurações**).
+
+## Novidades da v4.2
+
+- **Manual de Instruções Interativo no App (`?`, Configurações e `/mini`) + `MANUAL.md`**: guia completo em 5 abas explicando para que serve o plugin, como operar, conectar celular/Gemini Web/Obsidian/Webhooks, ferramentas MCP e FAQ.
+- **PWA Mobile Leve `/mini` (~24 KB) + QR Code LAN com Hot-Rebind**: painel touch em 4 abas (*Agentes*, *Consumo*, *Kanban*, *Ações*) instalável na tela inicial do celular (`manifest.webmanifest`), pareado por QR Code gerado localmente nas Configurações com troca de bind LAN ao vivo (sem reiniciar).
+- **Estabilidade & Performance**: chamadas `git` 100% assíncronas (`Difftour` e scan de repositórios sem travar o SSE), auto-limpeza de abas Gemini Web offline > 6h e filtro de modelos zerados em `byModel`.
+
+## Destaques da v4.0 / v4.1
 
 - **Limites Reais Calibrados & Breakdown por Modelo**: janelas padrão alinhadas ao ritmo real (`6M / 5h`, `15M / 24h`, `80M / 7d`, `100 turnos Gemini`), countdown até o próximo reset (`⟳`), presets rápidos (`Meu ritmo`, `AI Pro`, `Ultra`, `Sem teto`), alertas alternáveis e consumo detalhado por modelo LLM na aba Consumo.
 - **Pixel Art Rico a 60 FPS + HUD 1 Linha**: sprites multi-tom arredondados estilo indie RPG, piscar de olhos, mobiliário e texturas cacheadas com oclusão ambiente, vidro fosco leve, ícones SVG nítidos e **Paleta de Comandos rápida (`Ctrl+K`)** estilo Raycast (`+ Sala`, Mini-Pet, Gemini Web, Replay, Kanban, temas e busca de agentes).

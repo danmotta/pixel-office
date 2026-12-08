@@ -2750,6 +2750,42 @@ function setupControls() {
     if (!els.helpDialog.open) els.helpDialog.showModal();
   });
 
+  // v4.2 Manual tabs, Settings shortcut & quick action buttons
+  const switchManualTab = (tabName) => {
+    els.helpDialog?.querySelectorAll('.manual-tab-btn').forEach((btn) => {
+      const active = btn.dataset.manualTab === tabName;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    els.helpDialog?.querySelectorAll('.manual-panel').forEach((panel) => {
+      const active = panel.dataset.manualPanel === tabName;
+      panel.hidden = !active;
+      panel.classList.toggle('is-active', active);
+    });
+  };
+
+  els.helpDialog?.querySelectorAll('.manual-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchManualTab(btn.dataset.manualTab));
+  });
+
+  document.getElementById('btn-open-manual-from-settings')?.addEventListener('click', () => {
+    if (els.settingsDialog?.open) els.settingsDialog.close();
+    switchManualTab('overview');
+    if (!els.helpDialog.open) els.helpDialog.showModal();
+  });
+
+  els.helpDialog?.querySelectorAll('[data-manual-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.manualAction;
+      if (els.helpDialog.open) els.helpDialog.close();
+      if (action === 'open-settings') openSettingsDialog();
+      else if (action === 'open-usage') openToolsDialog('usage');
+      else if (action === 'open-gemini-help' && els.geminiHelpDialog && !els.geminiHelpDialog.open) {
+        els.geminiHelpDialog.showModal();
+      }
+    });
+  });
+
   els.alertBannerText?.addEventListener('click', () => openToolsDialog('usage'));
   els.btnDismissAlert?.addEventListener('click', (e) => {
     e.stopPropagation();

@@ -197,7 +197,7 @@
             </svg>
           </button>
 
-          <button type="button" id="btn-help" class="icon-btn" title="Atalhos e guia de estados (?)">
+          <button type="button" id="btn-help" class="icon-btn" title="Manual de Instruções e Atalhos (?)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10" />
               <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
@@ -794,7 +794,8 @@
             <button type="submit" class="pill-btn cta-white">Salvar configurações</button>
           </div>
         </form>
-        <footer class="dialog-footer">
+        <footer class="dialog-footer" style="justify-content: space-between;">
+          <button type="button" id="btn-open-manual-from-settings" class="pill-btn-sm">📖 Manual de Instruções</button>
           <form method="dialog">
             <button type="submit" class="pill-btn">Fechar</button>
           </form>
@@ -889,44 +890,167 @@
       </div>
     </dialog>
 
-    <!-- Modal: Ajuda, Estados e Atalhos -->
+    <!-- Modal: Manual de Instruções v4.2 -->
     <dialog id="help-dialog" closedby="any" aria-labelledby="help-dialog-title">
-      <div class="dialog-card">
+      <div class="dialog-card manual-dialog-card">
         <header class="dialog-header">
           <div class="dialog-title-group">
-            <span class="platform-badge">GUIA v4</span>
-            <h2 id="help-dialog-title">Estados, Vida Social &amp; Atalhos</h2>
+            <span class="platform-badge">MANUAL v4.2</span>
+            <h2 id="help-dialog-title">Manual de Instruções — Pixel Office</h2>
           </div>
           <form method="dialog">
-            <button type="submit" class="close-btn" aria-label="Fechar ajuda">Fechar</button>
+            <button type="submit" class="close-btn" aria-label="Fechar manual">Fechar</button>
           </form>
         </header>
+
+        <nav class="manual-tabs" role="tablist" aria-label="Seções do Manual">
+          <button type="button" class="manual-tab-btn is-active" role="tab" aria-selected="true" data-manual-tab="overview">1. O que é</button>
+          <button type="button" class="manual-tab-btn" role="tab" aria-selected="false" data-manual-tab="operate">2. Como Operar</button>
+          <button type="button" class="manual-tab-btn" role="tab" aria-selected="false" data-manual-tab="integrations">3. Integrações</button>
+          <button type="button" class="manual-tab-btn" role="tab" aria-selected="false" data-manual-tab="tools">4. Produtividade &amp; MCP</button>
+          <button type="button" class="manual-tab-btn" role="tab" aria-selected="false" data-manual-tab="shortcuts">5. Atalhos &amp; FAQ</button>
+        </nav>
+
         <div class="dialog-body scroller">
-          <div class="detail-block">
-            <h3>Dormindo vs. Sonhando</h3>
-            <ul class="help-list">
-              <li><strong>😴 Dormindo (ocioso):</strong> sessão parada há bastante tempo; o avatar descansa na mesa com <code>Zzz</code> até uma nova tarefa começar.</li>
-              <li><strong>💭 Sonhando (reconsolidando memórias):</strong> momento em que memórias e conhecimento são consolidados e logs antigos são limpos (manual em <strong>Sonhar</strong> ou automático em atividade de <code>knowledge</code>).</li>
-              <li><strong>✋ Atenção:</strong> aguardando aprovação ou pergunta ao usuário, com selo âmbar no mapa e aviso flutuante.</li>
-              <li><strong>🏃 Vida Social:</strong> entre turnos, avatares caminham pelo corredor central para Copa, Lounge (TV, ping-pong, fliperama) e Banheiros, apostam 🪙 no Jokenpô e voltam correndo quando recebem trabalho.</li>
-            </ul>
-          </div>
-          <div class="detail-block">
-            <h3>Atalhos de teclado</h3>
-            <ul class="shortcuts-grid">
-              <li><kbd>Ctrl+K</kbd><span>Abrir paleta de comandos</span></li>
-              <li><kbd>/</kbd><span>Buscar agente ou sala</span></li>
-              <li><kbd>[</kbd><span>Abrir/fechar Escritório</span></li>
-              <li><kbd>O</kbd><span>Expandir/recolher Atividade</span></li>
-              <li><kbd>0</kbd><span>Enquadrar campus (Fit)</span></li>
-              <li><kbd>+</kbd> / <kbd>-</kbd><span>Zoom do mapa</span></li>
-              <li><kbd>F</kbd><span>Seguir avatar selecionado</span></li>
-              <li><kbd>R</kbd><span>Atualizar estado agora</span></li>
-              <li><kbd>Esc</kbd><span>Fechar inspetor do agente</span></li>
-              <li><kbd>?</kbd><span>Abrir este guia</span></li>
-            </ul>
-          </div>
+          <!-- ABA 1: O QUE É -->
+          <section class="manual-panel is-active" data-manual-panel="overview">
+            <div class="detail-block">
+              <h3>Para que serve o Pixel Office?</h3>
+              <p class="manual-lead">
+                O <strong>Pixel Office</strong> é um painel visual em pixel art Top-Down 3/4 (60 FPS) que transforma suas sessões de IA (<strong>Antigravity</strong>, <strong>Claude Code</strong> e <strong>Gemini Web</strong>) e seus repositórios locais em um escritório vivo — mostrando em tempo real quem está trabalhando, quem precisa da sua aprovação e quanto da sua cota de tokens está sendo usada.
+              </p>
+            </div>
+            <div class="detail-block">
+              <h3>Mapa das Salas do Campus</h3>
+              <ul class="help-list">
+                <li><strong>🏢 Salas Dinâmicas de Projeto:</strong> criadas automaticamente para cada workspace aberto no Antigravity ou Claude Code.</li>
+                <li><strong>✦ Estúdio Gemini Web:</strong> mostra suas abas abertas de <code>gemini.google.com</code> (quando conectadas pela extensão Chrome/Edge).</li>
+                <li><strong>🖥️ GitHub &amp; Projetos:</strong> hub com torres de repositórios locais/GitHub, branch atual, arquivos modificados e <em>Difftour</em>.</li>
+                <li><strong>🛏️ Sala de Descanso, Copa, Lounge &amp; Recepção:</strong> áreas comuns onde agentes ociosos tiram cochilo, jogam pingue-pongue/fliperama e conversam.</li>
+              </ul>
+            </div>
+            <div class="detail-block">
+              <h3>Estados dos Avatares</h3>
+              <ul class="help-list">
+                <li><strong>💻 Codando / Lendo / Terminal / Pensando:</strong> avatar ativo na mesa executando ferramentas ou raciocinando.</li>
+                <li><strong>✋ Atenção:</strong> aguardando sua aprovação ou resposta a uma pergunta (com destaque âmbar e alerta).</li>
+                <li><strong>😴 Dormindo (ocioso):</strong> sessão parada há bastante tempo; o avatar descansa com <code>Zzz</code> ou passeia pelas salas comuns.</li>
+                <li><strong>💭 Sonhando (reconsolidando memórias):</strong> limpeza de logs antigos e consolidação de conhecimento (manual em <strong>Sonhar</strong> ou automático).</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- ABA 2: COMO OPERAR -->
+          <section class="manual-panel" data-manual-panel="operate" hidden>
+            <div class="detail-block">
+              <h3>Navegando pelo Escritório</h3>
+              <ol class="manual-step-list">
+                <li><strong>Mover e dar zoom:</strong> arraste o mapa com o mouse, use a rodinha do mouse (ou <code>+</code> / <code>-</code>) e pressione <code>0</code> para enquadrar tudo.</li>
+                <li><strong>Inspecionar um agente:</strong> clique em qualquer avatar no mapa ou na barra lateral esquerda para abrir o Inspetor com ferramenta atual, histórico, <strong>arquivos tocados (Floorplan)</strong> e botão <strong>Seguir (F)</strong>.</li>
+                <li><strong>Filtrar por origem:</strong> use os botões <code>Todos</code>, <code>AG</code> (Antigravity), <code>CC</code> (Claude Code) e <code>Gem</code> (Gemini Web) na barra lateral.</li>
+                <li><strong>Personalizar:</strong> clique em <strong>+ Sala</strong> para criar salas extras, clique em uma sala para editar nome/cor e abra <strong>Configurações</strong> para trocar tema (<code>Auto</code>, <code>Dia</code>, <code>Noite</code>, <code>Cyber</code>, <code>Natal</code>), mascote e som 8-bit.</li>
+              </ol>
+            </div>
+            <div class="detail-block">
+              <h3>Botões Principais da Barra Superior (HUD)</h3>
+              <ul class="help-list">
+                <li><strong>💭 Sonhar:</strong> dispara a reconsolidação de memórias e limpeza de registros antigos.</li>
+                <li><strong>📊 Consumo:</strong> abre o painel com cotas 5h/24h/7d, economia de cache, <em>burn-rate</em>, Kanban, Replay 24h e Relatórios.</li>
+                <li><strong>🍅 Pomodoro &amp; ☀️ Standup:</strong> timer de foco integrado e resumo instantâneo do que foi feito hoje.</li>
+                <li><strong>🔎 Ctrl+K:</strong> Paleta de Comandos rápida para pular para qualquer sala, agente, tema ou ferramenta.</li>
+                <li><strong>🔊 Som &amp; ⚙️ Configurações:</strong> alterna o perfil sonoro 8-bit (<code>Mudo</code>, <code>Sutil</code>, <code>Completo</code>) e abre todas as preferências.</li>
+              </ul>
+              <div class="manual-cta-row">
+                <button type="button" class="pill-btn-sm" data-manual-action="open-usage">Abrir Consumo &amp; Ferramentas</button>
+                <button type="button" class="pill-btn-sm" data-manual-action="open-settings">Abrir Configurações</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ABA 3: INTEGRAÇÕES -->
+          <section class="manual-panel" data-manual-panel="integrations" hidden>
+            <div class="detail-block">
+              <h3>📱 Celular / Tablet — PWA Leve <code>/mini</code> + QR Code LAN</h3>
+              <ol class="manual-step-list">
+                <li>Abra <strong>Configurações</strong> e marque <strong>Permitir acesso na rede local (LAN + PIN)</strong> — a porta é reaberta na hora, sem precisar reiniciar.</li>
+                <li>Defina seu <strong>PIN de 4 dígitos</strong> (padrão <code>4748</code>). Um <strong>QR Code</strong> aparecerá automaticamente na tela.</li>
+                <li>No celular (mesmo Wi-Fi), aponte a câmera para o QR Code: o painel leve <code>/mini</code> (~24 KB) abre já autenticado e limpa o PIN da barra de endereço.</li>
+                <li>Toque em <strong>"Adicionar à tela inicial"</strong> no navegador do celular para instalar como app (PWA) com 4 abas: <em>Agentes</em>, <em>Consumo</em>, <em>Kanban</em> e <em>Ações</em>.</li>
+              </ol>
+            </div>
+            <div class="detail-block">
+              <h3>✦ Conectar Gemini Web (Chrome / Edge)</h3>
+              <ol class="manual-step-list">
+                <li>Abra <code>chrome://extensions</code> (ou <code>edge://extensions</code>) e ative o <strong>Modo do desenvolvedor</strong>.</li>
+                <li>Clique em <strong>Carregar sem compactação</strong> e selecione a pasta <code>chrome-extension</code> dentro do plugin.</li>
+                <li>Abra ou recarregue <code>gemini.google.com</code>: os avatares aparecerão automaticamente no estúdio <strong>Gemini Web</strong>.</li>
+              </ol>
+              <div class="manual-cta-row">
+                <button type="button" class="pill-btn-sm" data-manual-action="open-gemini-help">Abrir guia da extensão (copiar caminho)</button>
+              </div>
+            </div>
+            <div class="detail-block">
+              <h3>🤖 Claude Code, Push Webhooks &amp; Obsidian</h3>
+              <ul class="help-list">
+                <li><strong>Claude Code:</strong> detectado automaticamente em <code>~/.claude/projects</code> ou via <code>POST /api/external-event</code>.</li>
+                <li><strong>Push Webhooks:</strong> informe uma URL do <code>ntfy.sh</code> ou Discord nas Configurações para receber avisos quando um agente terminar ou atingir cota.</li>
+                <li><strong>Cofre Obsidian:</strong> informe o caminho da pasta do seu vault nas Configurações para salvar o relatório diário (<code>.md</code> com frontmatter e wikilinks) com 1 clique.</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- ABA 4: PRODUTIVIDADE & MCP -->
+          <section class="manual-panel" data-manual-panel="tools" hidden>
+            <div class="detail-block">
+              <h3>Consumo, Kanban, Replay &amp; Relatórios</h3>
+              <ul class="help-list">
+                <li><strong>Cotas &amp; Burn-rate:</strong> acompanha tokens em janelas de <code>5h</code>, <code>24h</code> e <code>7d</code>, economia de cache (%), velocidade por hora e quebra por modelo (com presets <em>Meu ritmo</em>, <em>AI Pro</em>, <em>Ultra</em> e <em>Sem teto</em>).</li>
+                <li><strong>Kanban:</strong> gerencie tarefas (<em>A Fazer</em>, <em>Fazendo</em>, <em>Feito</em>) pela interface desktop, pelo celular (<code>/mini</code>) ou pedindo diretamente no chat do Antigravity.</li>
+                <li><strong>Replay 24h &amp; Difftour:</strong> navegue pela linha do tempo das últimas 24 horas e inspecione <code>git status</code> / <code>git diff --stat</code> dos repositórios sem travar o app.</li>
+                <li><strong>Relatórios do Dia:</strong> exporte em <strong>Markdown Obsidian</strong> (<code>.md</code>) ou <strong>HTML interativo</strong> pronto para abrir em qualquer navegador.</li>
+              </ul>
+            </div>
+            <div class="detail-block">
+              <h3>Ferramentas MCP (peça direto no chat do Antigravity)</h3>
+              <ul class="help-list">
+                <li><code>open_pixel_office</code> — abre o escritório no painel do Antigravity e retorna o snapshot atual.</li>
+                <li><code>get_office_summary</code> — gera um resumo rápido dos agentes ativos, alertas e consumo.</li>
+                <li><code>get_daily_report</code> — gera o relatório completo do dia em Markdown.</li>
+                <li><code>manage_office_kanban</code> — lista, cria, move ou remove cartões do Kanban pelo chat.</li>
+                <li><code>consolidate_office_memory</code> — dispara o ciclo <strong>Sonhando</strong> e limpa registros antigos.</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- ABA 5: ATALHOS & FAQ -->
+          <section class="manual-panel" data-manual-panel="shortcuts" hidden>
+            <div class="detail-block">
+              <h3>Atalhos de Teclado</h3>
+              <ul class="shortcuts-grid">
+                <li><kbd>Ctrl+K</kbd><span>Abrir paleta de comandos</span></li>
+                <li><kbd>/</kbd><span>Buscar agente ou sala</span></li>
+                <li><kbd>[</kbd><span>Abrir/fechar Escritório</span></li>
+                <li><kbd>O</kbd><span>Expandir/recolher Atividade</span></li>
+                <li><kbd>0</kbd><span>Enquadrar campus (Fit)</span></li>
+                <li><kbd>+</kbd> / <kbd>-</kbd><span>Zoom do mapa</span></li>
+                <li><kbd>F</kbd><span>Seguir avatar selecionado</span></li>
+                <li><kbd>R</kbd><span>Atualizar estado agora</span></li>
+                <li><kbd>Esc</kbd><span>Fechar inspetor do agente</span></li>
+                <li><kbd>?</kbd><span>Abrir este Manual</span></li>
+              </ul>
+            </div>
+            <div class="detail-block">
+              <h3>Perguntas Frequentes (FAQ)</h3>
+              <ul class="help-list">
+                <li><strong>O QR Code funciona fora do Wi-Fi de casa?</strong> Não — o acesso LAN funciona apenas na sua rede Wi-Fi local, protegido pelo PIN de 4 dígitos.</li>
+                <li><strong>As barras de cota são oficiais da Google?</strong> São estimativas locais baseadas nos logs reais das sessões; você pode ajustar ou zerar os tetos em Configurações.</li>
+                <li><strong>Por que um avatar antigo sumiu?</strong> Abas do Gemini Web que ficam <code>offline</code> por mais de 6 horas são limpas automaticamente para manter o escritório organizado.</li>
+                <li><strong>Atualizei o plugin, como aplico?</strong> Recarregue o plugin ou reinicie o Antigravity e atualize a página (<code>F5</code>).</li>
+              </ul>
+            </div>
+          </section>
         </div>
+
         <footer class="dialog-footer">
           <form method="dialog">
             <button type="submit" class="pill-btn">Fechar</button>
