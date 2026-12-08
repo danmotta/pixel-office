@@ -19,7 +19,8 @@ O **Pixel Office v4.2** exibe um campus completo em pixel art **Top-Down 3/4** a
 - **Limites Reais, Burn-Rate & Previsão:** calibrado por padrão em `6M/5h · 15M/24h · 80M/7d · 100t Gemini Web` (presets `Meu ritmo`, `AI Pro`, `Ultra` e `Sem teto`), countdown de reset, taxa de queima (burn-rate), previsão de cota e quebra por modelo LLM;
 - **Dormindo vs. Sonhando:** `Dormindo` indica avatares ociosos (`Zzz`); `Sonhando` (`💭`) representa a reconsolidação de memórias e limpeza de registros antigos (botão **Sonhar** ou `consolidate_office_memory`);
 - **Vida Social & Produtividade:** nomes brasileiros determinísticos, 14 traços de personalidade, autonomia social para agentes `idle`/`done`, economia de *moedinhas*, timer **Pomodoro** (`#btn-pomodoro`), **Daily Standup** (`#btn-standup`), partículas (faíscas/confete), áudio procedural 8-bit (*Earshot*: `mute` / `subtle` / `full`) e webhooks (*ntfy*/Discord);
-- **Relatórios & Busca (`Ctrl+K`):** busca rápida de sessões, Replay 24h com marcadores de salto, Kanban integrado, exportação de relatório diário em **Obsidian** (`.md` com frontmatter/wikilinks e salvamento opcional no vault) e **HTML** interativo standalone (`GET /api/daily-report?format=obsidian|html`).
+- **Relatórios & Busca (`Ctrl+K`):** busca rápida de sessões, Replay 24h com marcadores de salto, Kanban integrado, exportação de relatório diário em **Obsidian** (`.md` com frontmatter/wikilinks e salvamento opcional no vault) e **HTML** interativo standalone (`GET /api/daily-report?format=obsidian|html`);
+- **Manual de Instruções Integrado:** acessível pelo botão `?` (ou tecla `?`) na barra superior (5 abas interativas com botões de ação direta), pelo botão `📖 Manual de Instruções` nas Configurações, pelo guia rápido recolhível no `/mini` e pelo documento completo `MANUAL.md`.
 
 ## Ferramentas disponíveis
 
@@ -44,4 +45,4 @@ O **Pixel Office v4.2** exibe um campus completo em pixel art **Top-Down 3/4** a
 Ao modificar código, sprites ou layout do plugin em `~/.gemini/config/plugins/pixel-office`:
 1. Se atualizar sprites Top-Down 3/4, reempacote o atlas com `powershell -ExecutionPolicy Bypass -File scripts/pack-topdown-atlas.ps1`.
 2. Compile o bundle com `npm.cmd run build`.
-3. Execute a suíte de verificação com `node scripts/verify-ui.mjs` (valida sintaxe, paridade de chaves do atlas, limite `< 2 MiB` de `dist/office-app.html` e smoke tests dos endpoints HTTP).
+3. Execute a suíte de verificação com `node scripts/verify-ui.mjs` (valida sintaxe, paridade de chaves do atlas, limites `< 2 MiB` de `dist/office-app.html` e `< 150 KiB` de `dist/mini-app.html`, e smoke tests dos endpoints HTTP).
