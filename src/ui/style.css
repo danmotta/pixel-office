@@ -509,18 +509,76 @@ select {
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   flex-shrink: 0;
+}
+
+.hud-actions-primary,
+.hud-actions-utility {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
 }
 
 .action-group {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px 3px;
+  padding: 2px;
   border-radius: var(--radius-md);
   background: rgba(15, 16, 17, 0.85);
   border: 1px solid var(--hairline);
+}
+
+.action-group .icon-btn {
+  height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.action-group .icon-btn:hover {
+  background: var(--surface-4);
+  border-color: var(--hairline);
+}
+
+.utility-group #btn-help {
+  background: rgba(94, 106, 210, 0.22);
+  border-color: rgba(124, 138, 255, 0.55);
+  color: #eef0ff;
+}
+
+.utility-group #btn-help:hover {
+  background: rgba(94, 106, 210, 0.36);
+  border-color: rgba(145, 157, 255, 0.85);
+  color: #ffffff;
+}
+
+.sound-svg-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sound-svg-wrap .sound-ico {
+  display: none;
+}
+
+#btn-sound[data-sound='subtle'] .sound-ico-subtle,
+#btn-sound:not([data-sound]) .sound-ico-subtle {
+  display: block;
+}
+
+#btn-sound[data-sound='full'] .sound-ico-full {
+  display: block;
+  color: var(--emerald);
+}
+
+#btn-sound[data-sound='mute'] .sound-ico-mute {
+  display: block;
+  color: var(--text-muted);
 }
 
 .zoom-readout {
@@ -548,9 +606,9 @@ select {
 }
 
 .icon-btn {
-  height: 26px;
-  min-width: 26px;
-  padding: 0 5px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
   border-radius: var(--radius-sm);
 }
 
@@ -563,8 +621,8 @@ select {
 }
 
 .pill-btn {
-  height: 26px;
-  padding: 0 7px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: var(--radius-sm);
   font-size: 11px;
   font-weight: 500;
@@ -2236,21 +2294,25 @@ dialog[open] {
 }
 
 /* ============================================================================
-   RESPONSIVE RULES (Keep meters & ? manual button visible with zero clipping)
+   RESPONSIVE RULES (1-row down to 1240px; balanced 2-row toolbar below 1240px)
    ============================================================================ */
-@media (max-width: 1520px) {
+@media (max-width: 1440px) {
   .top-hud {
-    flex-wrap: wrap;
-    row-gap: 4px;
-    column-gap: 5px;
+    gap: 5px;
     padding: 4px 7px;
   }
 
   .top-hud .pill-btn {
-    padding: 0 7px;
+    padding: 0 8px;
     font-size: 11px;
+    gap: 4px;
   }
 
+  .hud-meters .seg-track {
+    width: 32px;
+  }
+
+  .hud-meters .meter-reset,
   .kpi-shell:not(.has-value),
   .kpi-waiting:not(.has-value),
   .zoom-readout {
@@ -2258,14 +2320,37 @@ dialog[open] {
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1239px) {
   .top-hud {
     flex-wrap: wrap;
+    row-gap: 5px;
+    column-gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .hud-actions {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    row-gap: 5px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .hud-actions-primary {
+    flex-wrap: wrap;
+  }
+
+  .hud-actions-utility {
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 1180px) {
+  .top-hud {
     top: 6px;
     left: 6px;
     right: 6px;
-    padding: 5px 8px;
-    gap: 6px;
   }
 
   .top-notices,
@@ -2273,10 +2358,6 @@ dialog[open] {
   body.drawer-open .top-notices {
     left: 6px;
     right: 6px;
-  }
-
-  .hud-meters .meter-reset {
-    display: none;
   }
 
   .left-sidebar {

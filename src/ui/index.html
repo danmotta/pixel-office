@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>Pixel Office v4.1 · Antigravity, Claude Code, Gemini Web &amp; Vida Social</title>
+    <title>Pixel Office v4.2 · Antigravity, Claude Code, Gemini Web &amp; Vida Social</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -127,83 +127,116 @@
         </div>
 
         <div class="hud-actions" aria-label="Ações rápidas do escritório">
-          <div class="action-group" role="group" aria-label="Câmera">
-            <button type="button" id="btn-fit" class="icon-btn" title="Enquadrar campus inteiro (0)">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+          <div class="hud-actions-primary">
+            <div class="action-group" role="group" aria-label="Câmera">
+              <button type="button" id="btn-fit" class="icon-btn" title="Enquadrar campus inteiro (0)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+              </button>
+              <button type="button" id="btn-zoom-out" class="icon-btn" title="Afastar (-)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+              </button>
+              <span id="zoom-label" class="zoom-readout" title="Zoom atual">100%</span>
+              <button type="button" id="btn-zoom-in" class="icon-btn" title="Aproximar (+)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" id="btn-dream" class="pill-btn pill-btn-dream" title="Reconsolidar memórias e limpar sessões antigas">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
               </svg>
+              <span>Sonhar</span>
             </button>
-            <button type="button" id="btn-zoom-out" class="icon-btn" title="Afastar (-)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
+
+            <button type="button" id="btn-pomodoro" class="pill-btn pill-btn-pomo" aria-pressed="false" title="Timer Pomodoro: Foco 25m → Pausa 5m → Desligado">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="13" r="8" />
+                <path d="M12 9v4l2.5 1.5" />
+                <path d="M9 2h6" />
+                <path d="M12 2v3" />
               </svg>
+              <span id="pomo-label">Foco</span>
             </button>
-            <span id="zoom-label" class="zoom-readout" title="Zoom atual">100%</span>
-            <button type="button" id="btn-zoom-in" class="icon-btn" title="Aproximar (+)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
+
+            <button type="button" id="btn-standup" class="pill-btn" title="Reunir avatares para Daily Standup">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 11 18-5v12L3 14v-3Z" />
+                <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
               </svg>
+              <span>Daily</span>
+            </button>
+
+            <button type="button" id="btn-tools" class="pill-btn" title="Consumo, Modelos, GitHub/Repos, Kanban e Replay 24h">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+              <span>Consumo</span>
+            </button>
+
+            <button type="button" id="btn-demo" class="pill-btn" aria-pressed="false" title="Simulação completa v4 (Vida Social + Sonhando + Dormindo)">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="6 3 20 12 6 21 6 3" />
+              </svg>
+              <span>Demo</span>
             </button>
           </div>
 
-          <button type="button" id="btn-dream" class="pill-btn pill-btn-dream" title="Reconsolidar memórias e limpar sessões antigas">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-            </svg>
-            <span>Sonhar</span>
-          </button>
+          <div class="hud-actions-utility">
+            <button type="button" id="btn-cmd-palette" class="pill-btn cmd-trigger-btn" title="Paleta de comandos rápida (Ctrl+K) — +Sala, Pet, Gemini, Temas, Repos">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <kbd class="kbd-inline">Ctrl+K</kbd>
+            </button>
 
-          <button type="button" id="btn-pomodoro" class="pill-btn pill-btn-pomo" aria-pressed="false" title="Timer Pomodoro: ⏱️ Foco 25m → ☕ Pausa 5m → Desligado">
-            <span id="pomo-label">⏱️ Foco</span>
-          </button>
+            <div class="action-group utility-group" role="group" aria-label="Som, Configurações e Manual">
+              <button type="button" id="btn-sound" class="icon-btn" data-sound="subtle" title="Perfil de som 8-bit: Discreto (clique para alternar Discreto / Completo / Mudo)">
+                <span id="hud-sound-icon" class="sound-svg-wrap" aria-hidden="true">
+                  <svg class="sound-ico sound-ico-subtle" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  </svg>
+                  <svg class="sound-ico sound-ico-full" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                  <svg class="sound-ico sound-ico-mute" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <line x1="22" y1="9" x2="16" y2="15" />
+                    <line x1="16" y1="9" x2="22" y2="15" />
+                  </svg>
+                </span>
+              </button>
 
-          <button type="button" id="btn-standup" class="pill-btn" title="Reunir avatares para Daily Standup">📣 Daily</button>
+              <button type="button" id="btn-settings" class="icon-btn" title="Limites reais, Tema, Vida Social, Mascote, LAN, Webhook, Obsidian e Som">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+                </svg>
+              </button>
 
-          <button type="button" id="btn-tools" class="pill-btn" title="Consumo, Modelos, GitHub/Repos, Kanban e Replay 24h">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="20" x2="18" y2="10" />
-              <line x1="12" y1="20" x2="12" y2="4" />
-              <line x1="6" y1="20" x2="6" y2="14" />
-            </svg>
-            <span>Consumo</span>
-          </button>
-
-          <button type="button" id="btn-demo" class="pill-btn" aria-pressed="false" title="Simulação completa v4 (Vida Social + Sonhando + Dormindo)">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="6 3 20 12 6 21 6 3" />
-            </svg>
-            <span>Demo</span>
-          </button>
-
-          <button type="button" id="btn-cmd-palette" class="pill-btn cmd-trigger-btn" title="Paleta de comandos rápida (Ctrl+K) — +Sala, Pet, Gemini, Temas, Repos">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <kbd class="kbd-inline">Ctrl+K</kbd>
-          </button>
-
-          <button type="button" id="btn-sound" class="icon-btn" title="Perfil de som 8-bit: 🔔 Discreto (clique para alternar 🔔 Discreto / 🔊 Completo / 🔇 Mudo)">
-            <span id="hud-sound-icon" aria-hidden="true">🔔</span>
-          </button>
-
-          <button type="button" id="btn-settings" class="icon-btn" title="Limites reais, Tema, Vida Social, Mascote, LAN, Webhook, Obsidian e Som">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
-              <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
-              <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
-              <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
-            </svg>
-          </button>
-
-          <button type="button" id="btn-help" class="icon-btn" title="Manual de Instruções e Atalhos (?)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-              <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-          </button>
+              <button type="button" id="btn-help" class="icon-btn" title="Manual de Instruções e Atalhos (?)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 

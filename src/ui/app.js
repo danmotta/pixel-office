@@ -516,11 +516,10 @@ function renderSoundButton() {
   const prof = getSoundProfile();
   const icon = SOUND_ICONS[prof] || '🔔';
   const label = SOUND_LABELS[prof] || '🔔 Discreto';
-  if (els.hudSoundIcon) els.hudSoundIcon.textContent = icon;
-  else if (els.btnSound) els.btnSound.textContent = icon;
   if (els.btnSound) {
+    els.btnSound.dataset.sound = prof;
     els.btnSound.setAttribute('aria-pressed', prof !== 'mute' ? 'true' : 'false');
-    els.btnSound.title = `Perfil de som 8-bit: ${label} (clique para alternar 🔔 Discreto / 🔊 Completo / 🔇 Mudo)`;
+    els.btnSound.title = `Perfil de som 8-bit: ${label} (clique para alternar Discreto / Completo / Mudo)`;
   }
   if (els.btnMiniSound) {
     els.btnMiniSound.textContent = `${icon} Som`;
@@ -599,14 +598,14 @@ function renderPomodoroButton() {
   els.btnPomodoro.setAttribute('aria-pressed', appState.pomoMode !== 'off' ? 'true' : 'false');
 
   if (appState.pomoMode === 'focus') {
-    labelEl.textContent = `⏱️ Foco ${formatPomoMMSS(remMs)}`;
-    els.btnPomodoro.title = 'Pomodoro em Foco (25m) — clique para iniciar ☕ Pausa 5m';
+    labelEl.textContent = `Foco ${formatPomoMMSS(remMs)}`;
+    els.btnPomodoro.title = 'Pomodoro em Foco (25m) — clique para iniciar Pausa 5m';
   } else if (appState.pomoMode === 'break') {
-    labelEl.textContent = `☕ Pausa ${formatPomoMMSS(remMs)}`;
+    labelEl.textContent = `Pausa ${formatPomoMMSS(remMs)}`;
     els.btnPomodoro.title = 'Pomodoro em Pausa (5m) — clique para desligar';
   } else {
-    labelEl.textContent = '⏱️ Foco';
-    els.btnPomodoro.title = 'Iniciar Pomodoro: ⏱️ Foco 25m → ☕ Pausa 5m → Desligado';
+    labelEl.textContent = 'Foco';
+    els.btnPomodoro.title = 'Iniciar Pomodoro: Foco 25m → Pausa 5m → Desligado';
   }
 }
 
